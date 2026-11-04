@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import reviewJson from "@/data/review.json";
-import { readAgentRun, readCurrentAgentRun, startAgentRun } from "@/lib/agent-run";
+import { listReviews, readAgentRun, readCurrentAgentRun, startAgentRun, type StoredReview } from "@/lib/agent-run";
 
 type Block = {
   anchor: string;
@@ -162,6 +162,19 @@ function downloadMarkdown(markdown: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+function toGenerated(row: StoredReview): Generated {
+  const until = (row.until || FIXTURE_UNTIL).slice(0, 16);
+  const since = (row.since || until).slice(0, 16);
+  return { id: row.id, name: fileName(until), since, until, markdown: row.markdown, empty: !row.markdown.trim() };
+}
+
+function mergeReviews(current: Generated[], archived: Generated[]) {
+  const known = new Set(archived.map((item) => item.id));
+  const fresh = current.filter((item) => !item.sample && !known.has(item.id));
+  const sample = current.filter((item) => item.sample);
+  return [...archived, ...fresh, ...(sample.length ? sample : [seeded])];
+}
+
 const seeded: Generated = {
   id: "fixture",
   name: fileName(FIXTURE_UNTIL),
@@ -257,6 +270,15 @@ export function Desk() {
     const end = nowWall();
     setUntil(end);
     setSince(addHours(end, -24));
+    void listReviews({ data: {} }).then((rows) => {
+      if (!alive) return;
+      const archived = rows.map(toGenerated);
+      setFiles((current) => mergeReviews(current, archived));
+      if (archived[0]) {
+        setSelectedId((currentId) => (currentId === seeded.id ? archived[0].id : currentId));
+        setPreviousEnd((current) => archived[0].until || current);
+      }
+    });
     void readCurrentAgentRun({ data: {} }).then((status) => {
       if (!alive || !status) return;
       const known = knownBounds(status);
@@ -498,9 +520,13 @@ function FileWindow({
             onChange={(event) => onSelect(event.target.value)}
             aria-label="Файл обзора"
           >
-            {files.map((item, index) => (
+            {files.map((item) => (
               <option key={item.id} value={item.id}>
-                {index === 0 ? "Последний файл (обзор или стенограмма)" : item.name}
+                {item.sample
+                  ? "Учебный пример"
+                  : item.id === files.find((file) => !file.sample)?.id
+                    ? `Последний — ${item.name}`
+                    : item.name}
               </option>
             ))}
           </select>

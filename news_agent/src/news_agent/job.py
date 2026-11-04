@@ -133,7 +133,37 @@ def main(argv: list[str] | None = None) -> int:
         }
     )
     write_status(status_path, state)
+    archive_review(status_path, review.markdown)
     return 0
+
+
+def archive_review(status_path: Path, markdown: str) -> None:
+    """Keep the finished review in the git repo, not only in the ignored run folder."""
+    if not markdown.startswith("# Обзор"):
+        return
+    folder = Path("/workspace/news_agent/reviews")
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{status_path.stem}.md"
+    target.write_text(markdown, encoding="utf-8")
+    try:
+        import subprocess
+
+        subprocess.run(["git", "-C", "/workspace", "add", "--", "news_agent/reviews"], check=False, timeout=30)
+        staged = subprocess.run(
+            ["git", "-C", "/workspace", "diff", "--cached", "--quiet", "--", "news_agent/reviews"],
+            check=False,
+            timeout=30,
+        )
+        if staged.returncode == 0:
+            return
+        subprocess.run(
+            ["git", "-C", "/workspace", "commit", "-m", f"Сохранить обзор {status_path.stem}."],
+            check=False,
+            timeout=30,
+        )
+        subprocess.run(["git", "-C", "/workspace", "push", "origin", "main"], check=False, timeout=60)
+    except Exception:
+        return
 
 
 if __name__ == "__main__":

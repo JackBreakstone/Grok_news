@@ -157,6 +157,65 @@ export const startAgentRun = createServerFn({ method: "POST" })
     return { id };
   });
 
+export type StoredReview = {
+  id: string;
+  since: string;
+  until: string;
+  markdown: string;
+};
+
+const REVIEWS = "/workspace/news_agent/reviews";
+
+export const listReviews = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => input)
+  .handler(async (): Promise<StoredReview[]> => {
+    const { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } = await import("node:fs");
+    const path = await import("node:path");
+    const { spawnSync } = await import("node:child_process");
+    mkdirSync(REVIEWS, { recursive: true });
+    let wrote = false;
+    if (existsSync(RUNS)) {
+      for (const name of readdirSync(RUNS)) {
+        if (!name.endsWith(".json")) continue;
+        const id = name.slice(0, -5);
+        const target = path.join(REVIEWS, `${id}.md`);
+        if (existsSync(target)) continue;
+        try {
+          const raw = JSON.parse(readFileSync(path.join(RUNS, name), "utf8")) as { status?: string; markdown?: string };
+          if (raw.status !== "done" || !raw.markdown?.startsWith("# Обзор")) continue;
+          writeFileSync(target, raw.markdown);
+          wrote = true;
+        } catch {
+          // A broken status file does not hide the reviews already saved.
+        }
+      }
+    }
+    if (wrote) {
+      const git = (args: string[]) => spawnSync("git", ["-C", "/workspace", ...args], { encoding: "utf8" });
+      git(["add", "--", "news_agent/reviews"]);
+      const staged = git(["diff", "--cached", "--quiet", "--", "news_agent/reviews"]);
+      if (staged.status !== 0) {
+        git(["commit", "-m", "Сохранить проведенные обзоры."]);
+        git(["push", "origin", "main"]);
+      }
+    }
+    const items: StoredReview[] = [];
+    for (const name of readdirSync(REVIEWS)) {
+      if (!name.endsWith(".md")) continue;
+      const id = name.slice(0, -3);
+      const markdown = readFileSync(path.join(REVIEWS, name), "utf8");
+      const parsed = periodFromMarkdown(markdown);
+      items.push({
+        id,
+        since: parsed?.since || "",
+        until: parsed?.until || "",
+        markdown,
+      });
+    }
+    items.sort((left, right) => (left.until < right.until ? 1 : left.until > right.until ? -1 : left.id < right.id ? 1 : -1));
+    return items;
+  });
+
 export const readAgentRun = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => {
     const id = (input as { id?: string } | null)?.id || "";
