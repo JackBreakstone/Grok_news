@@ -72,7 +72,7 @@ def find_google_original(
         if catalog is not None:
             source = find_source(catalog, Draft(item_id="origin", source_name="", url=page["url"], text=""))
         name = source.name if source else (_title_from_html(page["html"]) or "Первоисточник")
-        return {"url": page["url"], "source_name": name[:180], "via": "google"}
+        return {"url": page["url"], "source_name": name[:180], "via": "google", "text": page["text"]}
     return None
 
 

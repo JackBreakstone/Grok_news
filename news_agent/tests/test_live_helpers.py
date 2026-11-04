@@ -500,3 +500,116 @@ def test_google_original_needs_the_same_words_on_the_page():
     assert stats.get("youtube", 0) == 0
 
 
+def test_original_page_replaces_the_fragment_and_names_the_event():
+    from datetime import datetime
+
+    from news_agent.ingestion.html_fetch import RateLimiter
+    from news_agent.ingestion.robots import RobotsCache
+    from news_agent.models import Draft
+    from news_agent.rules.engine import evaluate
+    from news_agent.skills.web_search import seek_originals
+    from news_agent.timeutil import UTC3
+
+    speech = "Европа продолжит военную помощь Украине, пока идёт война и пока это нужно Киеву."
+    full = speech + " Мы не остановимся на полпути и доведём поддержку до конца этого года."
+    page = (
+        "<html><body>Брюссель, 4 ноября 2026. Пресс-конференция. «"
+        + full
+        + "»</body></html>"
+    )
+
+    class Page:
+        def __init__(self, url, text, status_code=200):
+            self.url = url
+            self.text = text
+            self.status_code = status_code
+
+    class Client:
+        def get(self, url, **kwargs):
+            return Page(url, page)
+
+    draft = Draft(
+        item_id="reprint",
+        source_name="Reuters — мир (RSS нет, только сайт)",
+        source_url="https://www.reuters.com/world/",
+        url="https://www.reuters.com/world/europe/macron-reprint",
+        title="Macron",
+        text=f"Reuters. {speech}",
+        quote=speech,
+        person_name="Эммануэль Макрон",
+        material_hint="A",
+        topics=["T-3.4"],
+        language="ru",
+        published_at=datetime(2026, 11, 4, 16, tzinfo=UTC3),
+    )
+    seek_originals(
+        [draft],
+        load_catalog(),
+        client=Client(),
+        robots=RobotsCache("test", respect=False),
+        limiter=RateLimiter(0),
+        user_agent="test",
+        lookup=lambda item: ["https://www.elysee.fr/macron"],
+    )
+    assert "до конца этого года" in (draft.quote or "")
+    assert draft.event_place == "Брюссель"
+    assert draft.event_occasion == "пресс-конференция"
+    statement, reason = evaluate(
+        draft,
+        load_catalog(),
+        datetime(2026, 11, 4, 15, tzinfo=UTC3),
+        datetime(2026, 11, 4, 18, tzinfo=UTC3),
+    )
+    assert statement is not None, reason
+    assert statement.event_place == "Брюссель"
+    assert "СОБЫТИЕ НЕ УСТАНОВЛЕНО" not in statement.event_type
+
+
+def test_known_statement_is_one_line():
+    from datetime import datetime
+
+    from news_agent.models import Draft
+    from news_agent.rendering.markdown import render_review
+    from news_agent.rules.engine import evaluate
+    from news_agent.timeutil import UTC3
+
+    speech = "Европа продолжит военную помощь Украине, пока идёт война и пока это нужно Киеву."
+    draft = Draft(
+        item_id="reprint",
+        source_name="Эммануэль Макрон",
+        source_url="https://x.com/EmmanuelMacron",
+        url="https://x.com/EmmanuelMacron/status/9",
+        title="Макрон",
+        text=speech,
+        published_at=datetime(2026, 11, 4, 16, tzinfo=UTC3),
+        language="ru",
+        quote=speech,
+        quote_valid=True,
+        person_name="Эммануэль Макрон",
+        material_hint="A",
+        topics=["T-3.4"],
+    )
+    statement, reason = evaluate(
+        draft,
+        load_catalog(),
+        datetime(2026, 11, 4, 15, tzinfo=UTC3),
+        datetime(2026, 11, 4, 18, tzinfo=UTC3),
+    )
+    assert statement is not None, reason
+    review = render_review(
+        [statement],
+        datetime(2026, 11, 4, 15, tzinfo=UTC3),
+        datetime(2026, 11, 4, 18, tzinfo=UTC3),
+        priors=[
+            {
+                "review": "[16:00; 04.11.2026 - 18:00; 04.11.2026]",
+                "who": "президент франции, эмманюэль макрон",
+                "speech": speech.lower(),
+            }
+        ],
+    )
+    assert "Уже было в обзоре [16:00; 04.11.2026 - 18:00; 04.11.2026]." in review.markdown
+    assert "ПРЯМАЯ РЕЧЬ" not in review.markdown
+    assert review.empty is False
+
+

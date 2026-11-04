@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from news_agent.extraction.quotes import quote_is_substring
+from news_agent.extraction.quotes import extend_verbatim, quote_is_substring
 from news_agent.ingestion.collector import _published_from_html, _title_from_html
 from news_agent.ingestion.html_fetch import html_to_text, looks_like_paywall
 from news_agent.models import Draft
@@ -133,6 +133,7 @@ def seek_originals(
             draft.original_url = str(found["url"])
             draft.original_source_name = str(found["source_name"])
             draft.original_missing = False
+            _take_full_speech(draft, str(found.get("text") or ""))
             if found.get("transcript"):
                 draft.transcript_mark = True
                 draft.hierarchy_hint = draft.hierarchy_hint or "video"
@@ -230,6 +231,7 @@ def _search_one(draft, catalog, *, client, robots, limiter, user_agent, api_key,
                     "url": f"https://www.youtube.com/watch?v={video_id}",
                     "source_name": (loaded["author"] or loaded["title"] or "YouTube")[:180],
                     "transcript": loaded["transcript"],
+                    "text": loaded["text"],
                 }
             continue
         page = _open_page(client, robots, limiter, lead, user_agent)
@@ -239,7 +241,7 @@ def _search_one(draft, catalog, *, client, robots, limiter, user_agent, api_key,
             continue
         source = find_source(catalog, Draft(item_id="origin", source_name="", url=page["url"], text=""))
         name = source.name if source else (_title_from_html(page["html"]) or "Первоисточник")
-        return {"url": page["url"], "source_name": name[:180]}
+        return {"url": page["url"], "source_name": name[:180], "text": page["text"]}
     return None
 
 
@@ -275,7 +277,11 @@ def _already_collected(draft: Draft, drafts: list[Draft], catalog) -> dict | Non
         if not _own_words(other, find_source(catalog, other) or _blank_source()):
             continue
         if quote_is_substring(fragment, other.quote or other.text or ""):
-            return {"url": other.url, "source_name": other.source_name or "Первоисточник"}
+            return {
+                "url": other.url,
+                "source_name": other.source_name or "Первоисточник",
+                "text": other.text or other.quote or "",
+            }
     return None
 
 
@@ -303,6 +309,65 @@ def _own_words(draft: Draft, source) -> bool:
 def _cache_key(draft: Draft) -> str:
     speaker = (draft.person_name or draft.organ_name or "").strip().lower()
     return speaker + "|" + quote_fragment(draft.quote or draft.paraphrase or "").lower()
+
+
+def _take_full_speech(draft: Draft, page: str) -> None:
+    """Replace a reprint fragment with the longer verbatim speech, and take place and occasion from that page."""
+    speech = (draft.quote or draft.paraphrase or "").strip()
+    longer = extend_verbatim(speech, page)
+    if speech and longer and norm_longer(longer, speech) and quote_is_substring(longer, page):
+        draft.quote = longer
+        draft.quote_valid = True
+        if not quote_is_substring(longer, draft.text or ""):
+            draft.text = ((draft.text or "").rstrip() + "\n\n" + longer).strip()
+        draft.translation = None
+        draft.stitched = True
+    place, occasion = _event_cues(page)
+    if place and not (draft.event_place or "").strip():
+        draft.event_place = place
+    if occasion and not (draft.event_occasion or "").strip():
+        draft.event_occasion = occasion
+    if (place or occasion) and not (draft.event_type or "").strip():
+        draft.event_type = occasion or "заявление"
+    if (place or occasion) and not (draft.event_title or "").strip():
+        draft.event_title = ", ".join(bit for bit in (draft.event_type, place) if bit)
+
+
+def norm_longer(longer: str, speech: str) -> bool:
+    from news_agent.extraction.quotes import norm_ws
+
+    return len(norm_ws(longer)) >= len(norm_ws(speech)) + 20
+
+
+_PLACE = re.compile(
+    r"(?<![\w])([A-ZА-ЯЁ][A-Za-zА-Яа-яЁё'’-]{2,}(?:\s[A-ZА-ЯЁ][A-Za-zА-Яа-яЁё'’-]{2,})?),\s+\d{1,2}(?:\s|[.])"
+)
+_OCCASION = (
+    ("пресс-конференц", "пресс-конференция"),
+    ("press conference", "пресс-конференция"),
+    ("совместное заявление", "совместное заявление"),
+    ("joint statement", "совместное заявление"),
+    ("саммит", "саммит"),
+    ("summit", "саммит"),
+    ("брифинг", "брифинг"),
+    ("briefing", "брифинг"),
+    ("выступлени", "выступление"),
+)
+
+
+def _event_cues(page: str) -> tuple[str, str]:
+    lead = (page or "")[:400]
+    place = ""
+    match = _PLACE.search(lead)
+    if match and len(match.group(1)) <= 40:
+        place = match.group(1).strip()
+    folded = lead.lower().replace("ё", "е")
+    occasion = ""
+    for needle, label in _OCCASION:
+        if needle in folded:
+            occasion = label
+            break
+    return place, occasion
 
 
 def _blank_source():

@@ -94,6 +94,7 @@ def find_youtube_original(
             "url": f"https://www.youtube.com/watch?v={video_id}",
             "source_name": (loaded["author"] or loaded["title"] or "YouTube")[:180],
             "transcript": loaded["transcript"],
+            "text": loaded["text"],
         }
     return None
 

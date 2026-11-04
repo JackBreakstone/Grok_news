@@ -5,6 +5,7 @@ import re
 from news_agent.extraction.quotes import strip_wrapping_quotes
 from news_agent.models import ReviewDocument, Statement
 from news_agent.nlp.base import detect_language
+from news_agent.rules.repeats import already_out
 from news_agent.rules.sorting import context_sort_key, select_highlights, statement_sort_key
 from news_agent.timeutil import fmt_bound, fmt_heading, fmt_hm, fmt_ref, same_utc3_clock
 
@@ -268,16 +269,38 @@ def _context_block(statement: Statement) -> str:
     return "\n".join([prose, "", link])
 
 
-def render_review(statements: list[Statement], since, until, truncated_context: int = 0, withheld: list[str] | None = None) -> ReviewDocument:
+def render_review(
+    statements: list[Statement],
+    since,
+    until,
+    truncated_context: int = 0,
+    withheld: list[str] | None = None,
+    priors: list[dict] | None = None,
+) -> ReviewDocument:
     title = f"Обзор [{fmt_bound(since)} - {fmt_bound(until)}]"
     main = [item for item in statements if item.bucket == "main"]
     context = [item for item in statements if item.bucket == "context"]
-    context_sorted = sorted(context, key=context_sort_key)
+    known: list[tuple[Statement, str]] = []
+    fresh_main: list[Statement] = []
+    for item in main:
+        review = already_out(item, priors or [])
+        if review:
+            known.append((item, review))
+        else:
+            fresh_main.append(item)
+    fresh_context: list[Statement] = []
+    for item in context:
+        review = already_out(item, priors or [])
+        if review:
+            known.append((item, review))
+        else:
+            fresh_context.append(item)
+    context_sorted = sorted(fresh_context, key=context_sort_key)
     dropped_context = 0
     if len(context_sorted) > _CONTEXT_LIMIT:
         dropped_context = len(context_sorted) - _CONTEXT_LIMIT
         context_sorted = context_sorted[:_CONTEXT_LIMIT]
-    if not main and not context_sorted:
+    if not fresh_main and not context_sorted and not known:
         phrase = (
             f"За период [{fmt_bound(since)} - {fmt_bound(until)}] "
             "высказываний, соответствующих правилам отбора, не обнаружено"
@@ -296,8 +319,8 @@ def render_review(statements: list[Statement], since, until, truncated_context: 
             withheld,
         )
 
-    highlights = select_highlights(main, limit=10)
-    groups = group_statements(main)
+    highlights = select_highlights(fresh_main, limit=10)
+    groups = group_statements(fresh_main)
     body_parts: list[str] = []
     structured_groups: list[dict] = []
     anchors: dict[int, str] = {}
@@ -363,6 +386,12 @@ def render_review(statements: list[Statement], since, until, truncated_context: 
         parts.extend(["## Главное за период", "", "\n".join(highlight_lines), ""])
     if body_parts:
         parts.extend(["\n".join(body_parts).rstrip(), ""])
+    if known:
+        parts.extend(["## Уже было", ""])
+        for statement, review in known:
+            who = _ru_piece(statement.author_label) or statement.author_label
+            parts.append(f"- [{fmt_hm(_clock(statement))}] — {who}. Уже было в обзоре {review}.")
+        parts.append("")
     additional_structs = []
     if context_sorted:
         parts.extend(["## Дополнительный контекст", ""])

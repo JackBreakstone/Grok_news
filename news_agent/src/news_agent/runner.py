@@ -183,7 +183,9 @@ def run_agent(
     _translate_kept(kept, api_key=api_key if llm_mode == "live" else "", base_url=base_url, model=model, on_note=on_note)
     _translate_context(kept, api_key=api_key if llm_mode == "live" else "", base_url=base_url, model=model, on_note=on_note)
 
-    review = render_review(list(produced.values()), start, end, withheld=withheld)  # type: ignore[arg-type]
+    from news_agent.rules.repeats import load_prior_speeches
+
+    review = render_review(list(produced.values()), start, end, withheld=withheld, priors=load_prior_speeches())  # type: ignore[arg-type]
     review.dropped = dropped
     review.errors = fake_errors
     if not dry_run:
