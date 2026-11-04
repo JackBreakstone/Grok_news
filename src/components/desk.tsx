@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import reviewJson from "@/data/review.json";
-import { listReviews, readAgentRun, readCurrentAgentRun, readTranscript, startAgentRun, startTranscript, type StoredReview } from "@/lib/agent-run";
+import { listReviews, readAgentRun, readCurrentAgentRun, readTranscript, searchArchive, startAgentRun, startTranscript, type StoredReview } from "@/lib/agent-run";
 
 type Block = {
   anchor: string;
@@ -61,6 +61,7 @@ type Generated = {
   empty: boolean;
   sample?: boolean;
   transcript?: boolean;
+  marks?: string[];
 };
 
 type Preset = "1" | "3" | "8" | "prev" | null;
@@ -202,6 +203,8 @@ export function Desk() {
   const [videoUrl, setVideoUrl] = useState("");
   const [transcriptRunning, setTranscriptRunning] = useState(false);
   const [transcriptLine, setTranscriptLine] = useState("");
+  const [archiveQuery, setArchiveQuery] = useState("");
+  const [archiveLine, setArchiveLine] = useState("");
   const transcriptPoll = useRef<number | null>(null);
   const pollRef = useRef<number | null>(null);
   const sinceRef = useRef(since);
@@ -394,6 +397,37 @@ export function Desk() {
       });
   }
 
+  function searchStored() {
+    const query = archiveQuery.trim();
+    if (!query) {
+      setArchiveLine("Введите слова для поиска");
+      return;
+    }
+    setArchiveLine("Ищу в архиве…");
+    void searchArchive({ data: { query } })
+      .then((found) => {
+        const file: Generated = {
+          id: "search-current",
+          name: found.count ? `архив: ${query}` : "архив: ничего не найдено",
+          since: "",
+          until: "",
+          markdown: found.markdown,
+          empty: found.count === 0,
+          marks: found.words,
+        };
+        setFiles((current) => [file, ...current.filter((item) => item.id !== file.id)]);
+        setSelectedId(file.id);
+        setArchiveLine(found.count ? `Найдено фрагментов: ${found.count}` : "Ничего не найдено");
+        document.getElementById("file-view")?.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "start",
+        });
+      })
+      .catch((error: unknown) => {
+        setArchiveLine(error instanceof Error ? error.message : "Не удалось прочитать архив");
+      });
+  }
+
   function launch() {
     if (running || invalid) return;
     setRunning(true);
@@ -477,6 +511,7 @@ export function Desk() {
           </div>
         </section>
 
+        <div className="flex flex-col gap-6">
         <section className="panel-shadow rounded-card bg-sand px-4 py-5 sm:px-5">
           <p className="mb-3 text-xs font-semibold tracking-wide text-muted">ССЫЛКА НА ВИДЕО</p>
           <input
@@ -500,6 +535,35 @@ export function Desk() {
           </button>
           {transcriptLine ? <p className="mt-3 text-sm text-ink">{transcriptLine}</p> : null}
         </section>
+
+        <section className="panel-shadow rounded-card bg-mint px-4 py-5 sm:px-5">
+          <h2 className="mb-4 flex items-center justify-center gap-2 text-xl font-semibold">
+            <span className="status-led" />
+            Архивариус
+          </h2>
+          <input
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Слова: санкции Венгрия"
+            aria-label="Слова для поиска в архиве"
+            className="min-h-12 w-full rounded-2xl border border-line bg-sheet px-3 text-sm outline-none"
+            value={archiveQuery}
+            onChange={(event) => setArchiveQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") searchStored();
+            }}
+          />
+          <button
+            type="button"
+            className="launch-btn mt-3 min-h-12 w-full rounded-2xl text-base font-semibold"
+            onClick={searchStored}
+          >
+            Найти в архиве
+          </button>
+          {archiveLine ? <p className="mt-3 text-sm text-ink">{archiveLine}</p> : null}
+        </section>
+        </div>
         </div>
 
         <FileWindow
@@ -630,7 +694,7 @@ function FileWindow({
               {dotted(file.since)} – {dotted(file.until)} мск{" "}
             </>
           ) : null}
-          {!file.sample ? (
+          {!file.sample && !file.id.startsWith("search-") ? (
             <a
               href={`https://github.com/JackBreakstone/Grok_news/blob/main/news_agent/reviews/${file.id}.md`}
               target="_blank"
@@ -650,7 +714,9 @@ function FileWindow({
         </p>
       </div>
       <p className="px-1 pt-1 text-xs text-muted">
-        {file.transcript
+        {file.marks?.length
+          ? "Фрагменты из сохранённых обзоров и стенограмм. Найденные слова выделены жёлтым. Это не новый обзор."
+          : file.transcript
           ? "Стенограмма по субтитрам YouTube. Роли стоят только там, где говорящий назван. Своих слов в тексте нет."
           : file.sample
           ? "Учебный корпус. Цитаты из фикстур и не являются живыми новостями."
@@ -658,18 +724,18 @@ function FileWindow({
       </p>
 
       <div className="mt-3 max-h-[70vh] overflow-y-auto rounded-2xl border border-line bg-sheet">
-        <MarkdownDoc source={file.markdown} />
+        <MarkdownDoc source={file.markdown} marks={file.marks || []} />
       </div>
     </section>
   );
 }
 
-function MarkdownDoc({ source }: { source: string }) {
-  const nodes = useMemo(() => renderMarkdown(source), [source]);
+function MarkdownDoc({ source, marks }: { source: string; marks: string[] }) {
+  const nodes = useMemo(() => renderMarkdown(source, marks), [source, marks]);
   return <article className="px-4 py-6 sm:px-8">{nodes}</article>;
 }
 
-function renderMarkdown(source: string): ReactNode[] {
+function renderMarkdown(source: string, marks: string[] = []): ReactNode[] {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const nodes: ReactNode[] = [];
   let index = 0;
@@ -705,7 +771,7 @@ function renderMarkdown(source: string): ReactNode[] {
           <div className="mt-2 border-l border-line pl-3 text-muted">
             {body.filter((row) => row.trim()).map((row, rowIndex) => (
               <p key={`${key}-${rowIndex}`} className="my-1">
-                <Inline text={row} />
+                <Inline text={row} marks={marks} />
               </p>
             ))}
           </div>
@@ -719,7 +785,7 @@ function renderMarkdown(source: string): ReactNode[] {
       pendingId = "";
       nodes.push(
         <h2 key={key} id={id || undefined} className="mt-2 mb-4 text-center text-xl font-semibold">
-          {line.slice(2)}
+          <Inline text={line.slice(2)} marks={marks} />
         </h2>,
       );
       key += 1;
@@ -731,7 +797,7 @@ function renderMarkdown(source: string): ReactNode[] {
       pendingId = "";
       nodes.push(
         <h3 key={key} id={id || undefined} className="mt-6 mb-3 text-lg font-semibold">
-          {line.slice(3)}
+          <Inline text={line.slice(3)} marks={marks} />
         </h3>,
       );
       key += 1;
@@ -743,7 +809,7 @@ function renderMarkdown(source: string): ReactNode[] {
       pendingId = "";
       nodes.push(
         <h4 key={key} id={id || undefined} className="mt-5 mb-2 scroll-mt-4 text-base font-semibold">
-          {line.slice(4)}
+          <Inline text={line.slice(4)} marks={marks} />
         </h4>,
       );
       key += 1;
@@ -753,7 +819,7 @@ function renderMarkdown(source: string): ReactNode[] {
     if (line.startsWith("> ")) {
       nodes.push(
         <blockquote key={key} className="my-3 border-l-4 border-accent pl-3 text-sm font-semibold">
-          {line.slice(2)}
+          <Inline text={line.slice(2)} marks={marks} />
         </blockquote>,
       );
       key += 1;
@@ -772,7 +838,7 @@ function renderMarkdown(source: string): ReactNode[] {
         <List key={key} className={`my-2 space-y-1 pl-5 text-sm ${ordered ? "list-decimal" : "list-disc"}`}>
           {items.map((item, itemIndex) => (
             <li key={`${key}-${itemIndex}`}>
-              <Inline text={item} />
+              <Inline text={item} marks={marks} />
             </li>
           ))}
         </List>,
@@ -796,7 +862,7 @@ function renderMarkdown(source: string): ReactNode[] {
     }
     nodes.push(
       <p key={key} className="my-2 text-sm">
-        <Inline text={paragraph.join("\n")} />
+        <Inline text={paragraph.join("\n")} marks={marks} />
       </p>,
     );
     key += 1;
@@ -804,18 +870,55 @@ function renderMarkdown(source: string): ReactNode[] {
   return nodes;
 }
 
-function Inline({ text }: { text: string }) {
+function wordPattern(marks: string[]) {
+  const body = marks
+    .map((word) => {
+      const stem = word.length >= 4 ? word.slice(0, Math.min(5, word.length)) : word;
+      const letters = [...stem]
+        .map((ch) => (ch === "е" ? "[её]" : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+        .join("");
+      return word.length >= 4 ? `${letters}[\\p{L}\\p{N}]*` : letters;
+    })
+    .filter(Boolean);
+  if (!body.length) return null;
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${body.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+}
+
+function paint(text: string, marks: string[]) {
+  const pattern = wordPattern(marks);
+  if (!pattern) return [text];
+  const nodes: ReactNode[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let piece = 0;
+  while ((match = pattern.exec(text))) {
+    if (match.index > last) nodes.push(text.slice(last, match.index));
+    nodes.push(
+      <mark key={piece} className="rounded-sm bg-[#ffe566] px-0.5 text-ink">
+        {match[0]}
+      </mark>,
+    );
+    last = match.index + match[0].length;
+    piece += 1;
+    if (!match[0]) pattern.lastIndex += 1;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
+function Inline({ text, marks = [] }: { text: string; marks?: string[] }) {
   const pieces: ReactNode[] = [];
   const pattern = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/\S+)/g;
   let last = 0;
   let match: RegExpExecArray | null;
   let piece = 0;
   while ((match = pattern.exec(text))) {
-    if (match.index > last) pieces.push(text.slice(last, match.index));
+    if (match.index > last) pieces.push(<span key={piece}>{paint(text.slice(last, match.index), marks)}</span>);
+    piece += 1;
     if (match[1]) {
       pieces.push(
         <strong key={piece} className="font-semibold">
-          {match[1]}
+          {paint(match[1], marks)}
         </strong>,
       );
     } else {
@@ -838,13 +941,13 @@ function Inline({ text }: { text: string }) {
               : undefined
           }
         >
-          {label}
+          {paint(label, marks)}
         </a>,
       );
     }
     last = match.index + match[0].length;
     piece += 1;
   }
-  if (last < text.length) pieces.push(text.slice(last));
+  if (last < text.length) pieces.push(<span key={piece}>{paint(text.slice(last), marks)}</span>);
   return <>{pieces}</>;
 }
