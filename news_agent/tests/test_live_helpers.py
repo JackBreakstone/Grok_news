@@ -8,6 +8,30 @@ from news_agent.seed import load_catalog
 from news_agent.timeutil import in_period
 
 
+def test_service_report_is_named_by_the_period():
+    from news_agent.job import period_stem, service_report
+
+    assert period_stem("2026-11-04T18:42", "2026-11-04T21:12") == "обзор_18.42_04.11.2026-21.12_04.11.2026"
+
+    class Review:
+        dropped = ["лента: нет темы"]
+        withheld = []
+        errors = []
+
+    text = service_report(
+        "2026-11-04T18:42",
+        "2026-11-04T21:12",
+        {"checked": 2, "failed": 1, "items": 3, "failed_names": ["CNN: Timeout"], "opened": [{"name": "НАТО", "items": 1}]},
+        Review(),
+        1,
+        "нет темы (1)",
+    )
+    assert "Не открылись" in text
+    assert "CNN: Timeout" in text
+    assert "НАТО — материалов 1" in text
+    assert "лента: нет темы" in text
+
+
 def test_status_ids_come_from_annotations_not_prose():
     payload = {
         "output": [

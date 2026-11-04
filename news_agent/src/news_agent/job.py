@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
                     "total": total,
                     "source": source,
                     "items": items,
-                    "message": f"Источник {done} из {total}: {source}. Материалов в периоде: {items}",
+            "message": "Идёт отбор",
                 }
             )
             write_status(status_path, state)
@@ -93,23 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     reasons = Counter(line.split(": ", 1)[-1] for line in review.dropped)
     top = ", ".join(f"{name} ({count})" for name, count in reasons.most_common(4))
     statements = sum(len(group.get("blocks") or []) for group in review.groups) + len(review.additional)
-    names = stats.get("failed_names") or []
-    failed_list = f" Не открылись: {'; '.join(names)}." if names else ""
-    reprints = int(stats.get("reprints") or 0)
-    originals = int(stats.get("originals") or 0)
-    youtube = int(stats.get("youtube") or 0)
-    google_hits = int(stats.get("google") or 0)
-    search_note = ""
-    if reprints:
-        search_note = f" Перепечаток {reprints}, первоисточник найден у {originals}."
-        if youtube:
-            search_note += f" Из них на YouTube: {youtube}."
-        if google_hits:
-            search_note += f" В Google: {google_hits}."
-    if review.withheld:
-        search_note += f" Не включено после проверки подлинности: {len(review.withheld)}."
-    if review.errors:
-        search_note += f" В отчёте об ошибках, фейк: {len(review.errors)}."
+    report = service_report(args.since[:16], args.until[:16], stats, review, statements, top)
     state.update(
         {
             "status": "done",
@@ -120,34 +104,81 @@ def main(argv: list[str] | None = None) -> int:
             "failed": stats.get("failed", 0),
             "items": state.get("items", 0),
             "markdown": review.markdown,
-            "message": (
-                f"Готово. Источников {stats.get('checked', 0)}, "
-                f"не открылись {stats.get('failed', 0)}, "
-                f"материалов {state.get('items', 0)}, "
-                f"в файл прошло {statements}."
-                + failed_list
-                + search_note
-                + (f" Отсеяно: {top}." if top else "")
-            ),
+            "message": "Готово",
             "error": "",
         }
     )
     write_status(status_path, state)
     archive_review(status_path, review.markdown)
+    publish_markdown(period_stem(args.since[:16], args.until[:16]), report, "Сохранить служебный отчёт.", folder="news_agent/reports")
     return 0
 
 
-def publish_markdown(stem: str, markdown: str, message: str) -> None:
+def period_stem(since: str, until: str) -> str:
+    def piece(value: str) -> str:
+        date, time = value.split("T", 1)
+        year, month, day = date.split("-")
+        return f"{time.replace(':', '.')}_{day}.{month}.{year}"
+
+    return f"обзор_{piece(since)}-{piece(until)}"
+
+
+def service_report(since: str, until: str, stats: dict, review, statements: int, top: str) -> str:
+    opened = list(stats.get("opened") or [])
+    failed = list(stats.get("failed_names") or [])
+    lines = [
+        "# Служебный отчёт",
+        "",
+        f"Период: {since.replace('T', ' ')} — {until.replace('T', ' ')} мск",
+        "",
+        f"Источников просмотрено: {stats.get('checked', 0)}",
+        f"Не открылись: {stats.get('failed', 0)}",
+        f"Материалов в периоде: {stats.get('items', 0)}",
+        f"В файл прошло: {statements}",
+        f"Отсеяно: {len(review.dropped)}",
+    ]
+    if top:
+        lines.append(f"Частые причины отсева: {top}")
+    reprints = int(stats.get("reprints") or 0)
+    if reprints:
+        lines.append(
+            f"Перепечаток: {reprints}. Первоисточник найден: {int(stats.get('originals') or 0)}. "
+            f"На YouTube: {int(stats.get('youtube') or 0)}. В Google: {int(stats.get('google') or 0)}."
+        )
+    lines.extend(["", "## Не открылись", ""])
+    lines.extend(f"- {name}" for name in failed)
+    if not failed:
+        lines.append("- нет")
+    lines.extend(["", "## Открылись", ""])
+    if opened:
+        lines.extend(f"- {item['name']} — материалов {item['items']}" for item in opened)
+    else:
+        lines.append("- список открытых источников не записан")
+    lines.extend(["", "## Отсеяно", ""])
+    lines.extend(f"- {line}" for line in review.dropped)
+    if not review.dropped:
+        lines.append("- нет")
+    if review.withheld:
+        lines.extend(["", "## Не включено после проверки подлинности", ""])
+        lines.extend(f"- {line}" for line in review.withheld)
+    if review.errors:
+        lines.extend(["", "## Ошибки и признаки фейка", ""])
+        lines.extend(f"- {line}" for line in review.errors)
+    lines.append("")
+    return "\n".join(lines)
+
+
+def publish_markdown(stem: str, markdown: str, message: str, folder: str = "news_agent/reviews") -> None:
     """Write a finished file into the repo and push that folder only."""
-    folder = Path("/workspace/news_agent/reviews")
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{stem}.md").write_text(markdown, encoding="utf-8")
+    path = Path("/workspace") / folder
+    path.mkdir(parents=True, exist_ok=True)
+    (path / f"{stem}.md").write_text(markdown, encoding="utf-8")
     try:
         import subprocess
 
-        subprocess.run(["git", "-C", "/workspace", "add", "--", "news_agent/reviews"], check=False, timeout=30)
+        subprocess.run(["git", "-C", "/workspace", "add", "--", folder], check=False, timeout=30)
         staged = subprocess.run(
-            ["git", "-C", "/workspace", "diff", "--cached", "--quiet", "--", "news_agent/reviews"],
+            ["git", "-C", "/workspace", "diff", "--cached", "--quiet", "--", folder],
             check=False,
             timeout=30,
         )

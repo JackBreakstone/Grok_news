@@ -147,12 +147,6 @@ function fileName(until: string) {
   return `обзор_${time.replace(":", ".")}_${day}.${month}.${year}`;
 }
 
-function hoursLabel(since: string, until: string) {
-  const hours = (wallToMs(until) - wallToMs(since)) / 3600000;
-  if (!Number.isFinite(hours) || hours < 0) return "0.0";
-  return (Math.round(hours * 10) / 10).toFixed(1);
-}
-
 function downloadMarkdown(markdown: string, filename: string) {
   const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -203,7 +197,7 @@ export function Desk() {
   const [running, setRunning] = useState(false);
   const [files, setFiles] = useState<Generated[]>([seeded]);
   const [selectedId, setSelectedId] = useState(seeded.id);
-  const [statusLine, setStatusLine] = useState("Ожидание запуска. Внизу — учебный пример, не живой обзор.");
+  const [statusLine, setStatusLine] = useState("Ожидание");
   const [failed, setFailed] = useState(false);
   const [videoUrl, setVideoUrl] = useState("");
   const [transcriptRunning, setTranscriptRunning] = useState(false);
@@ -243,7 +237,7 @@ export function Desk() {
     setSelectedId(next.id);
     if (known.until) setPreviousEnd(known.until);
     setPreset("prev");
-    setStatusLine(status.message || `Готово: ${next.name}`);
+    setStatusLine("Готово");
     document.getElementById("file-view")?.scrollIntoView({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       block: "start",
@@ -260,7 +254,7 @@ export function Desk() {
           if (status.status === "running") {
             setRunning(true);
             setFailed(false);
-            setStatusLine(status.message || "Идёт просмотр источников…");
+            setStatusLine(status.total ? `Идёт отбор · ${status.done} из ${status.total}` : "Идёт отбор");
             return;
           }
           showFinished(id, status);
@@ -305,7 +299,7 @@ export function Desk() {
       if (status.status === "running") {
         setRunning(true);
         setFailed(false);
-        setStatusLine(status.message || "Идёт отбор…");
+        setStatusLine(status.message || "Идёт отбор");
         watch(status.id);
         return;
       }
@@ -468,17 +462,6 @@ export function Desk() {
             </PresetButton>
           </div>
           <p className="mt-2 text-xs text-muted">* с конца периода предыдущего обзора</p>
-
-          <div className="mt-3" style={{ containerType: "inline-size" }}>
-            <div className="flex min-h-14 items-center rounded-2xl border border-line bg-sheet px-1 shadow-sm">
-              <p
-                className="w-full text-center font-semibold tabular-nums text-[8.6cqi] sm:text-[4.3cqi]"
-                style={{ lineHeight: 1.2 }}
-              >
-                {dotted(since)} – {dotted(until)} мск · {hoursLabel(since, until)} ч
-              </p>
-            </div>
-          </div>
 
           <button
             type="button"

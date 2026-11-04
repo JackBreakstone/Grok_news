@@ -54,8 +54,7 @@ def _note_failure(book: dict, name: str, exc: BaseException) -> None:
     with _FAIL_LOCK:
         book["failed"] = int(book.get("failed", 0)) + 1
         names = book.setdefault("failed_names", [])
-        if len(names) < 12:
-            names.append(f"{name}: {type(exc).__name__}")
+        names.append(f"{name}: {type(exc).__name__}")
 
 
 _FAIL_LOCK = threading.Lock()
@@ -116,6 +115,7 @@ def collect_live(
             bucket.extend(batch)
             done += 1
             book["checked"] = done
+            book.setdefault("opened", []).append({"name": name, "items": len(batch)})
             snapshot = done
             current = len(bucket)
         if progress:
