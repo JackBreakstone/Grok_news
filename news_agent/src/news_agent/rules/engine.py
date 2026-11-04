@@ -7,7 +7,7 @@ from news_agent.extraction.quotes import norm_ws, shorten_if_over_limit, strip_w
 from news_agent.models import Catalog, Draft, PersonRecord, SourceRecord, SourceRef, Statement
 from news_agent.rules.channels import channel_profile, outlet_key, short_media_name
 from news_agent.rules.speech import quotes_compatible, validate_quote
-from news_agent.rules.topics import classify_topics, split_main_and_tags, topic_title
+from news_agent.rules.topics import classify_topics, mentions_subject, split_main_and_tags, topic_title
 from news_agent.rules.who import (
     effective_rank,
     format_author,
@@ -205,15 +205,44 @@ def note_discrepancy(base_name: str, other_name: str) -> str:
     )
 
 
+def _norm_url(url: str) -> str:
+    raw = (url or "").strip().lower()
+    for prefix in ("https://", "http://"):
+        if raw.startswith(prefix):
+            raw = raw[len(prefix) :]
+    if raw.startswith("www."):
+        raw = raw[4:]
+    raw = raw.split("?", 1)[0].split("#", 1)[0].rstrip("/")
+    if raw.startswith("t.me/s/"):
+        raw = "t.me/" + raw[len("t.me/s/") :]
+    return raw
+
+
 def find_source(catalog: Catalog, draft: Draft) -> SourceRecord | None:
-    wanted = (draft.source_url or "").rstrip("/")
-    if wanted:
-        for source in catalog.sources:
-            if source.url.rstrip("/") == wanted:
-                return source
+    """Registry row for this item. Duplicate names are split by the post URL."""
+    item = _norm_url(draft.url)
+    registry = _norm_url(draft.source_url)
+    best: SourceRecord | None = None
+    best_len = -1
+    for source in catalog.sources:
+        key = _norm_url(source.url)
+        if not key:
+            continue
+        if registry and key == registry:
+            return source
+        if item and (item == key or item.startswith(key + "/")) and len(key) > best_len:
+            best = source
+            best_len = len(key)
+    if best is not None:
+        return best
     matches = [source for source in catalog.sources if source.name == draft.source_name]
     if len(matches) == 1:
         return matches[0]
+    if item:
+        for source in matches:
+            host = _norm_url(source.url).split("/", 1)[0]
+            if host and host in item:
+                return source
     return None
 
 
@@ -305,7 +334,10 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
     if date_unknown:
         archived, archive_note = mark_archive(draft.published_at, since, until)
 
-    topics = classify_topics(" ".join(filter(None, [draft.quote, draft.paraphrase, draft.text, draft.title])), draft.topics)
+    basis = " ".join(filter(None, [draft.quote, draft.paraphrase, draft.title]))
+    if not draft.topics and not draft.outside_topic and not draft.significant and not mentions_subject(basis):
+        return None, "нет темы мониторинга"
+    topics = classify_topics(basis, draft.topics)
     outside = bool(draft.outside_topic)
     outside_reason = draft.outside_reason
     if not topics and not outside:

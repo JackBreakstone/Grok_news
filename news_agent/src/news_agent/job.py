@@ -58,6 +58,12 @@ def main(argv: list[str] | None = None) -> int:
             )
             write_status(status_path, state)
 
+    def note(message: str) -> None:
+        with gate:
+            state["status"] = "running"
+            state["message"] = message
+            write_status(status_path, state)
+
     api_key = os.environ.get("NEWS_AGENT_LLM_API_KEY") or os.environ.get("XAI_API_KEY") or ""
     stats: dict = {}
     try:
@@ -72,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
             model=os.environ.get("NEWS_AGENT_LLM_MODEL") or "grok-4",
             x_bearer=os.environ.get("NEWS_AGENT_X_BEARER_TOKEN") or "",
             on_progress=progress,
+            on_note=note,
             stats=stats,
             rps=1.0,
         )
@@ -79,6 +86,10 @@ def main(argv: list[str] | None = None) -> int:
         state.update({"status": "error", "error": str(exc), "message": "Прогон остановился с ошибкой"})
         write_status(status_path, state)
         return 1
+    from collections import Counter
+
+    reasons = Counter(line.split(": ", 1)[-1] for line in review.dropped)
+    top = ", ".join(f"{name} ({count})" for name, count in reasons.most_common(4))
     statements = sum(len(group.get("blocks") or []) for group in review.groups) + len(review.additional)
     state.update(
         {
@@ -93,8 +104,9 @@ def main(argv: list[str] | None = None) -> int:
             "message": (
                 f"Готово. Источников {stats.get('checked', 0)}, "
                 f"не открылись {stats.get('failed', 0)}, "
-                f"в период попало материалов {state.get('items', 0)}, "
+                f"материалов {state.get('items', 0)}, "
                 f"в файл прошло {statements}."
+                + (f" Отсеяно: {top}." if top else "")
             ),
             "error": "",
         }

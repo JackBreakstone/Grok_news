@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import html
 import re
 
 from news_agent.extraction.quotes import quote_is_substring
 from news_agent.models import Catalog, Draft, PersonRecord
+from news_agent.rules.engine import find_source
 from news_agent.rules.who import match_person, norm_name
 
 _CYR = {
@@ -83,7 +85,9 @@ def _aliases(person: PersonRecord) -> list[str]:
     full = norm_name(person.full_name)
     parts = full.split()
     aliases = [full]
-    if parts:
+    if parts and len(parts[-1]) >= 8:
+        aliases.append(parts[-1])
+    if full in _EXTRA and parts:
         aliases.append(parts[-1])
     aliases.append(_translit(full))
     if parts and len(_translit(parts[-1])) >= 7:
@@ -111,22 +115,159 @@ def find_person_in_text(text: str, persons: list[PersonRecord]) -> PersonRecord 
     return None
 
 
+_OPEN = {"«": "»", "“": "”", '"': '"'}
+_SPEECH = (
+    "заявил", "заявила", "заявив", "заявили", "сказал", "сказала", "сказав",
+    "зазначив", "зазначила", "наголосив", "підкреслив", "підкреслила",
+    "повідомив", "повідомила", "написав", "написала", "прокомментировал", "прокоментував",
+    "по его словам", "по её словам", "по ее словам", "за його словами", "за її словами", "за словами",
+    "said", "says", "told", "according to",
+    "erklärte", "sagte", "zitierte", "a déclaré", "a dit", "selon", "powiedział", "oświadczył",
+    "declaró", "dijo",
+)
+_BAD_QUOTE = ("cookie", "tracking", "javascript", "skip to", "newsletter", "copyright", "підпишіть", "подпишит", "меню", "rss")
+_PAGE_CHROME = ("skip to", "sla over", "menu", "меню", "cookie", "anmelden", "sign up", "останні новини", "послуги", "newsletter")
+
+
+def _bad_quote(quote: str) -> bool:
+    lowered = quote.lower()
+    return any(token in lowered for token in _BAD_QUOTE)
+
+
+def _looks_like_page(text: str) -> bool:
+    lowered = text.lower()
+    return sum(token in lowered for token in _PAGE_CHROME) >= 2
+
+
+def _scan_quote(text: str, start: int) -> tuple[str, int] | None:
+    closer = _OPEN.get(text[start])
+    if not closer:
+        return None
+    index = start + 1
+    while index < len(text):
+        if text[index] != closer:
+            index += 1
+            continue
+        if closer == '"':
+            inner = re.match(r"([^\"\n]{1,40})\"", text[index + 1 :])
+            if (
+                inner
+                and not any(mark in inner.group(1) for mark in ".!?:")
+                and not _speech_near(inner.group(1))
+            ):
+                index = index + 1 + inner.end()
+                continue
+        return text[start + 1 : index].strip(), index + 1
+    return None
+
+
+def _speech_near(text: str) -> bool:
+    lowered = text.lower()
+    return any(verb in lowered for verb in _SPEECH)
+
+
+def _speaker_zone(fragment: str) -> str:
+    """Words next to the speech verb, without the following sentence."""
+    lowered = fragment.lower()
+    positions = [lowered.find(verb) for verb in _SPEECH if verb in lowered]
+    if not positions:
+        return ""
+    pos = min(positions)
+    end = len(fragment)
+    for mark in (".", "!", "?", "\n"):
+        cut = fragment.find(mark, pos + 1)
+        if 0 < cut < end:
+            end = cut
+    return fragment[max(0, pos - 80) : end]
+
+
+def _attributed_quote(text: str, persons: list[PersonRecord], title: str) -> tuple[PersonRecord, str] | None:
+    found: list[tuple[PersonRecord, str]] = []
+    index = 0
+    while index < len(text):
+        if text[index] not in _OPEN:
+            index += 1
+            continue
+        scanned = _scan_quote(text, index)
+        if scanned is None:
+            index += 1
+            continue
+        quote, end = scanned
+        opener = index
+        index = end
+        if len(quote) < 40 or len(quote) > 900 or _bad_quote(quote) or quote[:1] in ",.;:":
+            continue
+        if quote[:1].isalpha() and quote[:1].islower():
+            continue
+        before = text[max(0, opener - 480) : opener]
+        after = text[end : end + 160]
+        verb_before = _speech_near(before[-120:])
+        verb_after = _speech_near(after[:90])
+        if not verb_before and not verb_after:
+            continue
+        person_before = find_person_in_text(before, persons) if verb_before or verb_after else None
+        person_after = find_person_in_text(_speaker_zone(after), persons) if verb_after else None
+        if verb_before and not verb_after:
+            person_after = None
+        if person_before and person_after and person_before.full_name != person_after.full_name:
+            continue
+        person = person_before or person_after
+        if person is None or not quote_is_substring(quote, text):
+            continue
+        found.append((person, quote))
+    if not found:
+        return None
+    if len({person.full_name for person, _ in found}) > 1:
+        titled = title.lower()
+        found = [pair for pair in found if pair[0].full_name.split()[-1].lower() in titled]
+        if len({person.full_name for person, _ in found}) != 1:
+            return None
+    return max(found, key=lambda pair: len(pair[1]))
+
+
+def _own_social(draft: Draft, catalog: Catalog) -> bool:
+    source = find_source(catalog, draft)
+    kind = (source.source_type if source else "").lower()
+    return "аккаунт" in kind or "канал" in kind
+
+
 def bind_author(draft: Draft, catalog: Catalog) -> None:
-    """Attach a directory person only when the source or the text names exactly one."""
-    if not draft.person_name:
-        person = match_person(draft.source_name, catalog.persons)
-        if person is None:
-            person = find_person_in_text(f"{draft.title}\n{draft.text}", catalog.persons)
-        if person is not None:
-            draft.person_name = person.full_name
-    if draft.quote or not draft.person_name:
+    """Own channel: the post is the statement. A news page: only a quote tied to one speaker.
+
+    An author already named by the extractor is left untouched. Live pages do not name one.
+    """
+    if draft.person_name:
         return
+    draft.text = html.unescape(draft.text or "")
+    text = draft.text
+    draft.quote = None
+    draft.quote_valid = False
     owner = match_person(draft.source_name, catalog.persons)
-    if owner is None or norm_name(owner.full_name) != norm_name(draft.person_name):
+    if owner is not None and _own_social(draft, catalog):
+        draft.person_name = owner.full_name
+        body = text.strip()
+        if body.lower().startswith("rt @") or not (20 <= len(body) <= 4000) or _looks_like_page(body):
+            return
+        if quote_is_substring(body, text):
+            draft.quote = body
+            draft.quote_valid = True
+            draft.material_hint = "A"
         return
-    text = (draft.text or "").strip()
-    if text.lower().startswith("rt @") or not (20 <= len(text) <= 3000):
-        return
-    if quote_is_substring(text, draft.text):
-        draft.quote = text
+
+    attributed = _attributed_quote(text, catalog.persons, draft.title)
+    if attributed is not None:
+        person, quote = attributed
+        draft.person_name = person.full_name
+        draft.quote = quote
         draft.quote_valid = True
+        draft.material_hint = "A"
+        return
+
+    if owner is None and _own_social(draft, catalog):
+        source = find_source(catalog, draft)
+        body = text.strip()
+        if source is not None and 40 <= len(body) <= 1500 and not _looks_like_page(body) and quote_is_substring(body, text):
+            draft.organ_name = source.name
+            draft.quote = body
+            draft.quote_valid = True
+            draft.material_hint = "B"

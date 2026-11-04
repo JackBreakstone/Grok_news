@@ -31,9 +31,7 @@ def draft_from_raw(item: dict, llm) -> Draft:
     paraphrase_translation = analysis.get("paraphrase_ru")
     if paraphrase_translation is None and paraphrase and language != "ru":
         paraphrase_translation = llm.translate(str(paraphrase), language)
-    topics = analysis.get("topics")
-    if not topics:
-        topics = llm.classify_topics(" ".join([text, str(item.get("title") or "")]))
+    topics = analysis.get("topics") or []
     published = parse_dt(item.get("published_at"))
     statement_at = parse_dt(analysis.get("statement_at"))
     noted = parse_dt(analysis.get("status_noted_at"))

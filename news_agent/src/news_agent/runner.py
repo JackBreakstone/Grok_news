@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
 
 from news_agent.extraction.heuristic import draft_from_raw
@@ -21,35 +22,8 @@ def build_llm(mode: str, api_key: str = "", base_url: str = "", model: str = "")
     if mode == "none":
         return NoneLLM()
     if mode == "live":
-        return _CappedLLM(
-            LiveLLM(api_key=api_key, base_url=base_url or "https://api.x.ai/v1", model=model or "grok-4"),
-            limit=15,
-        )
+        return NoneLLM()
     return MockLLM()
-
-
-class _CappedLLM:
-    """Live translation is capped so one button press cannot stall on the model."""
-
-    def __init__(self, inner, limit: int) -> None:
-        self.inner = inner
-        self.limit = limit
-        self.used = 0
-
-    def detect_language(self, text: str) -> str:
-        return self.inner.detect_language(text)
-
-    def classify_topics(self, text: str) -> list[str]:
-        return self.inner.classify_topics(text)
-
-    def summarize(self, text: str) -> str:
-        return self.inner.summarize(text)
-
-    def translate(self, text: str, source_lang: str) -> str | None:
-        if self.used >= self.limit:
-            return None
-        self.used += 1
-        return self.inner.translate(text, source_lang)
 
 
 def run_agent(
@@ -72,6 +46,7 @@ def run_agent(
     x_bearer: str = "",
     now: datetime | None = None,
     on_progress=None,
+    on_note=None,
     stats: dict | None = None,
 ) -> ReviewDocument:
     start, end = resolve_period(since, until, now=now)
@@ -109,7 +84,8 @@ def run_agent(
         run_id = storage.start_run(start, end, dry_run=False, llm_mode=llm_mode)
 
     drafts = []
-    for item in raw_items:
+    total_items = len(raw_items)
+    for index, item in enumerate(raw_items, start=1):
         published = parse_dt(item.get("published_at"))
         if not dry_run:
             storage.save_raw(
@@ -121,12 +97,26 @@ def run_agent(
                 published.isoformat() if published else None,
             )
         drafts.append(draft_from_raw(item, llm))
+        if on_note and (index == 1 or index % 25 == 0 or index == total_items):
+            on_note(f"Разбор материалов {index} из {total_items}")
+        if not dry_run and index % 25 == 0:
+            storage.conn.commit()
     for draft in drafts:
         bind_author(draft, catalog)
-        if not draft.description:
-            draft.description = (llm.summarize(draft.text) or draft.title or "")[:400]
-        if not draft.headline:
-            draft.headline = (draft.title or draft.description or "Высказывание")[:180]
+    drafts = _collapse_echoes(drafts)
+    for draft in drafts:
+        if not draft.description or _chrome(draft.description):
+            if draft.quote and (_handleish(draft.title) or _chrome(draft.title)):
+                draft.description = _lead(draft.quote)
+            else:
+                summary = (llm.summarize(draft.text) or draft.title or "").strip()
+                if _chrome(summary):
+                    summary = (draft.title or summary).strip()
+                draft.description = _plain_title(summary)[:240]
+        if not draft.headline or _handleish(draft.headline):
+            draft.headline = _plain_title(draft.description or draft.title or "Высказывание")
+        if draft.title:
+            draft.title = _plain_title(draft.title)
     drafts = stitch_threads(drafts)
     drafts.sort(key=lambda draft: draft.published_at or draft.statement_at or datetime.min.replace(tzinfo=UTC3))
 
@@ -145,9 +135,119 @@ def run_agent(
         if not dry_run:
             storage.save_statement(merged, run_id, updates)
 
+    _translate_kept(list(produced.values()), api_key=api_key if llm_mode == "live" else "", base_url=base_url, model=model, on_note=on_note)
+
     review = render_review(list(produced.values()), start, end)  # type: ignore[arg-type]
     review.dropped = dropped
     if not dry_run:
+        storage.conn.commit()
         storage.finish_run(run_id, len(raw_items), len(produced), "ok", f"dropped={len(dropped)}")
     storage.close()
     return review
+
+
+def _chrome(value: str) -> bool:
+    lowered = (value or "").lower()
+    return any(token in lowered for token in ("skip to", "menu", "меню", "cookie", "anmelden", "sign up", "rss", "останні новини", "послуги", "sla over"))
+
+
+def _handleish(value: str) -> bool:
+    text = (value or "").strip()
+    return bool(text) and (" " not in text or len(text) < 18)
+
+
+def _lead(text: str) -> str:
+    clean = re.sub(r"https://t\.co/\w+", "", text or "").replace("\n", " ")
+    clean = _plain_title(clean)
+    sentence = re.split(r"(?<=[.!?])\s+", clean.strip())[0]
+    return sentence[:240].strip()
+
+
+def _collapse_echoes(drafts: list) -> list:
+    """One speaker posting the same words in two languages a minute apart is one statement."""
+    own = []
+    rest = []
+    for draft in drafts:
+        full = (draft.quote or "").strip()
+        if draft.person_name and draft.material_hint == "A" and full and full == (draft.text or "").strip():
+            own.append(draft)
+        else:
+            rest.append(draft)
+    own.sort(key=lambda draft: draft.published_at or datetime.min.replace(tzinfo=UTC3))
+    used: set[int] = set()
+    kept = []
+    for index, draft in enumerate(own):
+        if index in used:
+            continue
+        cluster = [draft]
+        for other_index in range(index + 1, len(own)):
+            if other_index in used:
+                continue
+            other = own[other_index]
+            if other.person_name != draft.person_name or not draft.published_at or not other.published_at:
+                continue
+            if abs((other.published_at - draft.published_at).total_seconds()) <= 90:
+                cluster.append(other)
+                used.add(other_index)
+        if len(cluster) == 1:
+            kept.append(draft)
+            continue
+
+        def score(item) -> tuple[int, int]:
+            sample = item.quote or ""
+            cyr = sum(ch.lower() in "абвгдежзийклмнопрстуфхцчшщъыьэюяёіїєґ" for ch in sample)
+            return (1 if cyr > 20 else 0, len(sample))
+
+        cluster.sort(key=score, reverse=True)
+        base = cluster[0]
+        refs = list(base.sibling_refs)
+        for extra in cluster[1:]:
+            refs.append(
+                {
+                    "source_name": extra.source_name,
+                    "url": extra.url,
+                    "published_at": extra.published_at.isoformat() if extra.published_at else None,
+                    "note": "та же публикация другим языком или каналом",
+                }
+            )
+        base.sibling_refs = refs
+        kept.append(base)
+    return rest + kept
+
+
+def _plain_title(value: str) -> str:
+    title = (value or "").strip()
+    for marker in (" Останні новини", " Послуги ", " | ", " — EADaily", " - ABC", " - Укринформ"):
+        if marker in title:
+            title = title.split(marker)[0]
+    return title[:180].strip()
+
+
+def _translate_kept(statements: list, *, api_key: str, base_url: str, model: str, on_note) -> None:
+    """Translate only quotes that already passed the rules. A slow model must not stall the run."""
+    pending = [
+        statement
+        for statement in statements
+        if statement.material_type in {"A", "B"}
+        and statement.quote_valid
+        and statement.quote_original
+        and (statement.language or "").lower() not in {"", "ru"}
+        and not statement.quote_translation
+    ]
+    if not pending or not api_key:
+        return
+    translator = LiveLLM(
+        api_key=api_key,
+        base_url=base_url or "https://api.x.ai/v1",
+        model=model or "grok-4",
+        timeout=25,
+    )
+    for index, statement in enumerate(pending[:20], start=1):
+        if on_note:
+            on_note(f"Перевод цитаты {index} из {min(len(pending), 20)}: {statement.author_label}")
+        translated = translator.translate(statement.quote_original, statement.language)
+        if translated:
+            statement.quote_translation = translated
+            statement.translation_missing = False
+        else:
+            statement.translation_missing = True

@@ -28,9 +28,9 @@ class RateLimiter:
             now = time.monotonic()
             last = self._last.get(host, 0.0)
             delay = self.interval - (now - last)
-            if delay > 0:
-                time.sleep(delay)
-            self._last[host] = time.monotonic()
+            self._last[host] = now if delay <= 0 else now + delay
+        if delay > 0:
+            time.sleep(delay)
 
 
 def looks_like_paywall(status_code: int, body: str) -> bool:
