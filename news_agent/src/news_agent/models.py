@@ -207,4 +207,6 @@ class ReviewDocument(BaseModel):
     additional: list[dict] = Field(default_factory=list)
     markdown: str = ""
     dropped: list[str] = Field(default_factory=list)
+    withheld: list[str] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
     truncated_context: int = 0

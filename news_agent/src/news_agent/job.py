@@ -104,6 +104,10 @@ def main(argv: list[str] | None = None) -> int:
             search_note += f" Из них на YouTube: {youtube}."
         if google_hits:
             search_note += f" В Google: {google_hits}."
+    if review.withheld:
+        search_note += f" Не включено после проверки подлинности: {len(review.withheld)}."
+    if review.errors:
+        search_note += f" В отчёте об ошибках, фейк: {len(review.errors)}."
     state.update(
         {
             "status": "done",

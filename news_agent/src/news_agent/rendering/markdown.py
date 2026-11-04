@@ -245,7 +245,7 @@ def _context_block(statement: Statement) -> str:
     return "\n".join([prose, "", link])
 
 
-def render_review(statements: list[Statement], since, until, truncated_context: int = 0) -> ReviewDocument:
+def render_review(statements: list[Statement], since, until, truncated_context: int = 0, withheld: list[str] | None = None) -> ReviewDocument:
     title = f"Обзор [{fmt_bound(since)} - {fmt_bound(until)}]"
     main = [item for item in statements if item.bucket == "main"]
     context = [item for item in statements if item.bucket == "context"]
@@ -260,14 +260,17 @@ def render_review(statements: list[Statement], since, until, truncated_context: 
             "высказываний, соответствующих правилам отбора, не обнаружено"
         )
         markdown = f"# {title}\n\n{phrase}\n"
-        return ReviewDocument(
-            title=title,
-            since=since,
-            until=until,
-            empty=True,
-            empty_phrase=phrase,
-            markdown=markdown,
-            truncated_context=truncated_context + dropped_context,
+        return _attach_withheld(
+            ReviewDocument(
+                title=title,
+                since=since,
+                until=until,
+                empty=True,
+                empty_phrase=phrase,
+                markdown=markdown,
+                truncated_context=truncated_context + dropped_context,
+            ),
+            withheld,
         )
 
     highlights = select_highlights(main, limit=10)
@@ -356,17 +359,32 @@ def render_review(statements: list[Statement], since, until, truncated_context: 
                 }
             )
     markdown = "\n".join(parts).rstrip() + "\n"
-    return ReviewDocument(
-        title=title,
-        since=since,
-        until=until,
-        empty=False,
-        highlights=[
-            {"time": fmt_hm(_clock(item)), "text": _russian_description(item, sentences=2)} for item in highlights
-        ],  # type: ignore[list-item]
-        toc=[],
-        groups=structured_groups,
-        additional=additional_structs,
-        markdown=markdown,
-        truncated_context=dropped_context,
+    return _attach_withheld(
+        ReviewDocument(
+            title=title,
+            since=since,
+            until=until,
+            empty=False,
+            highlights=[
+                {"time": fmt_hm(_clock(item)), "text": _russian_description(item, sentences=2)} for item in highlights
+            ],  # type: ignore[list-item]
+            toc=[],
+            groups=structured_groups,
+            additional=additional_structs,
+            markdown=markdown,
+            truncated_context=dropped_context,
+        ),
+        withheld,
     )
+
+
+def _attach_withheld(document: ReviewDocument, withheld: list[str] | None) -> ReviewDocument:
+    lines = [line.strip() for line in (withheld or []) if line and line.strip()]
+    document.withheld = lines
+    if not lines:
+        return document
+    section = "\n".join(["## Найдено, но не включено", "", *lines, ""])
+    document.markdown = document.markdown.rstrip() + "\n\n" + section
+    if not document.markdown.endswith("\n"):
+        document.markdown += "\n"
+    return document

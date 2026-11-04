@@ -11,8 +11,9 @@ from news_agent.nlp.base import MockLLM, NoneLLM
 from news_agent.nlp.live import LiveLLM
 from news_agent.pipeline import merge_statement, resolve_period
 from news_agent.rendering.markdown import prose_is_russian, render_review
-from news_agent.rules.engine import evaluate, uncertain_on_topic
+from news_agent.rules.engine import evaluate, find_source, uncertain_on_topic
 from news_agent.rules.speech import stitch_threads
+from news_agent.rules.who import is_excluded_country, match_person
 from news_agent.seed import load_catalog
 from news_agent.storage import Storage
 from news_agent.timeutil import UTC3, parse_dt
@@ -135,8 +136,23 @@ def run_agent(
 
     produced: dict[str, object] = {}
     dropped: list[str] = []
+    withheld: list[str] = []
+    fake_errors: list[str] = []
     kept_urls: set[str] = set()
+    from news_agent.skills.satire_fake import assess_authenticity, banned_before_check
+
     for draft in drafts:
+        source = find_source(catalog, draft)
+        person = match_person(draft.person_name, catalog.persons)
+        excluded = is_excluded_country(draft.country) or (person is not None and is_excluded_country(person.country_org))
+        if not excluded and not banned_before_check(draft, source, catalog):
+            verdict = assess_authenticity(draft, catalog, drafts)
+            if verdict.exclude:
+                withheld.append(verdict.line)
+                dropped.append(f"{draft.item_id}: {verdict.line}")
+                if verdict.kind == "ФЕЙК":
+                    fake_errors.append(verdict.line)
+                continue
         statement, reason = evaluate(draft, catalog, start, end)
         uncertain = False
         if statement is None:
@@ -165,8 +181,9 @@ def run_agent(
     _translate_kept(kept, api_key=api_key if llm_mode == "live" else "", base_url=base_url, model=model, on_note=on_note)
     _translate_context(kept, api_key=api_key if llm_mode == "live" else "", base_url=base_url, model=model, on_note=on_note)
 
-    review = render_review(list(produced.values()), start, end)  # type: ignore[arg-type]
+    review = render_review(list(produced.values()), start, end, withheld=withheld)  # type: ignore[arg-type]
     review.dropped = dropped
+    review.errors = fake_errors
     if not dry_run:
         storage.conn.commit()
         storage.finish_run(run_id, len(raw_items), len(produced), "ok", f"dropped={len(dropped)}")
