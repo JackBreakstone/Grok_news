@@ -1,4 +1,4 @@
-"""Agent skills. Each one is a step of a live run, not a separate product."""
+"""Agent skills. internet_search finds the original page behind a reprint."""
 
 SKILLS = ("internet_search",)
 

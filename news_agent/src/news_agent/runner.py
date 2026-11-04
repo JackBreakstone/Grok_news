@@ -88,7 +88,6 @@ def run_agent(
                     progress=on_progress,
                     x_api_key=api_key,
                     stats=stats,
-                    on_note=on_note,
                 )
             )
     run_id = 0
@@ -130,6 +129,8 @@ def run_agent(
         if draft.title:
             draft.title = _plain_title(draft.title)
     drafts = stitch_threads(drafts)
+    if live:
+        _seek_originals(drafts, catalog, api_key=api_key, user_agent=user_agent, on_note=on_note, stats=stats)
     drafts.sort(key=lambda draft: draft.published_at or draft.statement_at or datetime.min.replace(tzinfo=UTC3))
 
     produced: dict[str, object] = {}
@@ -171,6 +172,39 @@ def run_agent(
         storage.finish_run(run_id, len(raw_items), len(produced), "ok", f"dropped={len(dropped)}")
     storage.close()
     return review
+
+
+def _seek_originals(drafts, catalog, *, api_key: str, user_agent: str, on_note, stats) -> None:
+    import httpx
+
+    from news_agent.ingestion.html_fetch import RateLimiter
+    from news_agent.ingestion.robots import RobotsCache
+    from news_agent.skills.web_search import seek_originals
+
+    try:
+        with httpx.Client(
+            timeout=18,
+            headers={
+                "User-Agent": user_agent,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "en,ru;q=0.8",
+            },
+            follow_redirects=True,
+        ) as client:
+            seek_originals(
+                drafts,
+                catalog,
+                client=client,
+                robots=RobotsCache(user_agent, respect=True),
+                limiter=RateLimiter(1.0),
+                user_agent=user_agent,
+                api_key=api_key,
+                on_note=on_note,
+                stats=stats,
+            )
+    except Exception:
+        if stats is not None:
+            stats["original_search_error"] = True
 
 
 def _chrome(value: str) -> bool:

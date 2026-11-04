@@ -93,8 +93,9 @@ def main(argv: list[str] | None = None) -> int:
     statements = sum(len(group.get("blocks") or []) for group in review.groups) + len(review.additional)
     names = stats.get("failed_names") or []
     failed_list = f" Не открылись: {'; '.join(names)}." if names else ""
-    found = int(stats.get("web_search") or 0)
-    search_note = f" Поиск в интернете: {found}." if found else ""
+    reprints = int(stats.get("reprints") or 0)
+    originals = int(stats.get("originals") or 0)
+    search_note = f" Перепечаток {reprints}, первоисточник найден у {originals}." if reprints else ""
     state.update(
         {
             "status": "done",

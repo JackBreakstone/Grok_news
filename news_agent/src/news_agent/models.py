@@ -123,7 +123,9 @@ class Draft(BaseModel):
     sibling_refs: list[dict] = Field(default_factory=list)
     acting: bool = False
     forbidden: bool = False
-    web_context: bool = False
+    original_url: str = ""
+    original_source_name: str = ""
+    original_missing: bool = False
     priority_override: int | None = None
 
 

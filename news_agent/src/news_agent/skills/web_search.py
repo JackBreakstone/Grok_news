@@ -1,8 +1,8 @@
-"""Internet search skill.
+"""Internet search skill: find the original of a reprint.
 
-One query per run. Pages are opened without a login and without crossing a paywall.
-A hit on a registry source is a normal item. Anything else can only become
-additional context: the model is not allowed to invent the article text.
+Hard rule. If a registry source is republishing someone else's words, the agent
+must look for the original page. A hit counts only when the same words are on
+that page. No login, no paywall bypass, and the model may not invent the text.
 """
 
 from __future__ import annotations
@@ -13,20 +13,19 @@ from urllib.parse import urlparse
 
 import httpx
 
+from news_agent.extraction.quotes import quote_is_substring
 from news_agent.ingestion.collector import _published_from_html, _title_from_html
 from news_agent.ingestion.google_news import search_google_news
 from news_agent.ingestion.html_fetch import html_to_text, looks_like_paywall
 from news_agent.models import Draft
+from news_agent.rules.channels import channel_profile
 from news_agent.rules.engine import find_source
-from news_agent.timeutil import UTC3, in_period
 
 _URL = re.compile(r"https?://[^\s<>\"')\]]+")
-_SKIP_HOSTS = ("x.com", "twitter.com", "t.me", "news.google.com")
-_PAGE_CAP = 8
+_PAGE_CAP = 4
 
 
-def extract_web_urls(payload: dict, limit: int = 12) -> list[str]:
-    """Citations first. A URL the model only wrote in prose is still a lead, not a quote."""
+def extract_web_urls(payload: dict, limit: int = 8) -> list[str]:
     found: list[str] = []
 
     def take(value: str) -> None:
@@ -44,20 +43,87 @@ def extract_web_urls(payload: dict, limit: int = 12) -> list[str]:
             take(str(block.get("text") or ""))
             for note in block.get("annotations") or []:
                 take(str(note.get("url") or ""))
-    kept = [url for url in found if not _skipped(url)]
-    return kept[:limit]
+    return found[:limit]
 
 
-def search_web(api_key: str, since, until, timeout: float = 60) -> list[str]:
-    if not api_key or since is None or until is None:
+def quote_fragment(text: str) -> str:
+    words = [word for word in re.split(r"\s+", (text or "").strip()) if word]
+    return " ".join(words[:12])
+
+
+def is_reprint(draft: Draft, catalog) -> bool:
+    """A registry item that is not the speaker's own page."""
+    source = find_source(catalog, draft)
+    if source is None or draft.forbidden:
+        return False
+    speech = (draft.quote or draft.paraphrase or "").strip()
+    if len(speech) < 40:
+        return False
+    return not _own_words(draft, source)
+
+
+def seek_originals(
+    drafts: list[Draft],
+    catalog,
+    *,
+    client,
+    robots,
+    limiter,
+    user_agent: str,
+    api_key: str = "",
+    on_note=None,
+    stats: dict | None = None,
+    lookup=None,
+) -> None:
+    """For every reprint, attach the original page or mark that the search failed."""
+    reprints = [draft for draft in drafts if is_reprint(draft, catalog)]
+    book = stats if stats is not None else {}
+    book["reprints"] = len(reprints)
+    book["originals"] = 0
+    if not reprints:
+        return
+    if on_note:
+        on_note(f"Поиск первоисточника: {len(reprints)}")
+    cache: dict[str, dict | None] = {}
+    for index, draft in enumerate(reprints, start=1):
+        key = _cache_key(draft)
+        if key not in cache:
+            if on_note:
+                on_note(f"Поиск первоисточника {index} из {len(reprints)}")
+            local = _already_collected(draft, drafts, catalog)
+            cache[key] = local or _search_one(
+                draft,
+                catalog,
+                client=client,
+                robots=robots,
+                limiter=limiter,
+                user_agent=user_agent,
+                api_key=api_key,
+                lookup=lookup,
+            )
+        found = cache[key]
+        if found:
+            draft.original_url = str(found["url"])
+            draft.original_source_name = str(found["source_name"])
+            draft.original_missing = False
+            book["originals"] = int(book.get("originals", 0)) + 1
+        else:
+            draft.original_missing = True
+
+
+def search_original_urls(api_key: str, draft: Draft, timeout: float = 45) -> list[str]:
+    speech = quote_fragment(draft.quote or draft.paraphrase or "")
+    speaker = draft.person_name or draft.organ_name or ""
+    if not api_key or not speech:
         return []
-    start = since.astimezone(UTC3).strftime("%Y-%m-%d %H:%M")
-    end = until.astimezone(UTC3).strftime("%Y-%m-%d %H:%M")
     prompt = (
-        "Call web_search once. Find news published in this window about the war in Ukraine: "
-        "statements by European, EU and NATO officials, strikes, military aid, sanctions, EU accession. "
-        f"Window, UTC+3: {start} to {end}. "
-        "Do not invent articles. If nothing is found, output NONE."
+        "Call web_search once. Find the original publication of this statement, "
+        "not a reprint and not a news rewrite. Prefer the speaker's official site, "
+        "own social account, or press release. "
+        f"Speaker: {speaker or 'unknown'}. "
+        f"Exact words: \"{speech}\". "
+        f"Do not return this reprint: {draft.url}. "
+        "Do not invent a page. If none is found, output NONE."
     )
     response = httpx.post(
         "https://api.x.ai/v1/responses",
@@ -71,15 +137,46 @@ def search_web(api_key: str, since, until, timeout: float = 60) -> list[str]:
         timeout=timeout,
     )
     response.raise_for_status()
-    return extract_web_urls(response.json())
+    return [url for url in extract_web_urls(response.json()) if url.rstrip("/") != draft.url.rstrip("/")]
 
 
-def google_news_urls(client, since, until) -> list[str]:
-    if since is None or until is None:
+def _search_one(draft, catalog, *, client, robots, limiter, user_agent, api_key, lookup) -> dict | None:
+    if lookup is not None:
+        leads = list(lookup(draft) or [])
+    else:
+        leads = []
+        if api_key:
+            try:
+                leads = search_original_urls(api_key, draft)
+            except (OSError, ValueError, httpx.HTTPError, KeyError):
+                leads = []
+        if not leads:
+            leads = _google_leads(client, draft)
+    fragment = quote_fragment(draft.quote or draft.paraphrase or "")
+    checked = 0
+    for lead in leads:
+        if checked >= _PAGE_CAP:
+            break
+        if not lead or lead.rstrip("/") == (draft.url or "").rstrip("/"):
+            continue
+        checked += 1
+        page = _open_page(client, robots, limiter, lead, user_agent)
+        if page is None:
+            continue
+        if not quote_is_substring(fragment, page["text"]):
+            continue
+        source = find_source(catalog, Draft(item_id="origin", source_name="", url=page["url"], text=""))
+        name = source.name if source else (_title_from_html(page["html"]) or "Первоисточник")
+        return {"url": page["url"], "source_name": name[:180]}
+    return None
+
+
+def _google_leads(client, draft: Draft) -> list[str]:
+    speech = quote_fragment(draft.quote or draft.paraphrase or "")
+    speaker = draft.person_name or draft.organ_name or ""
+    if not speech:
         return []
-    start = since.astimezone(UTC3).date().isoformat()
-    end = until.astimezone(UTC3).date().isoformat()
-    query = f'(Ukraine OR "война на Украине" OR Zelensky) after:{start} before:{end}'
+    query = f"\"{speech}\" {speaker}".strip()
     try:
         hits = search_google_news(client, query)
     except (OSError, ValueError, httpx.HTTPError):
@@ -87,90 +184,77 @@ def google_news_urls(client, since, until) -> list[str]:
     urls = []
     for hit in hits:
         url = str(hit.get("url") or "")
-        if url and not _skipped(url) and url not in urls:
+        if url and url.rstrip("/") != draft.url.rstrip("/") and url not in urls:
             urls.append(url)
-        if len(urls) >= 12:
+        if len(urls) >= 6:
             break
     return urls
 
 
-def run_internet_search(
-    *,
-    client,
-    robots,
-    limiter,
-    catalog,
-    since,
-    until,
-    user_agent: str,
-    known_urls: set[str],
-    api_key: str = "",
-    urls: list[str] | None = None,
-) -> list[dict]:
-    """Open the public pages behind a search. Never log in and never cross a paywall."""
-    leads = list(urls) if urls is not None else _discover(client, api_key, since, until)
-    items: list[dict] = []
-    seen = {url.rstrip("/") for url in known_urls if url}
-    for lead in leads:
-        if len(items) >= _PAGE_CAP:
-            break
-        if not lead or _skipped(lead) or lead.rstrip("/") in seen:
-            continue
-        if not robots.allowed(lead, fetcher=lambda target, http=client: _safe_text(http, target)):
-            continue
-        limiter.wait(lead)
-        try:
-            page = client.get(lead, headers={"User-Agent": user_agent}, follow_redirects=True)
-        except (OSError, ValueError, httpx.HTTPError):
-            continue
-        final = str(page.url or lead)
-        if _skipped(final) or final.rstrip("/") in seen:
-            continue
-        if looks_like_paywall(page.status_code, page.text):
-            continue
-        text = html_to_text(page.text)
-        if len(text) < 180:
-            continue
-        published = _published_from_html(page.text)
-        if published is not None and since is not None and until is not None and in_period(published, since, until) is False:
-            continue
-        source = find_source(
-            catalog,
-            Draft(item_id="search", source_name="", url=final, text=""),
-        )
-        title = _title_from_html(page.text) or (source.name if source else "Поиск в интернете")
-        item = {
-            "item_id": final,
-            "source_name": source.name if source else "Поиск в интернете",
-            "source_url": source.url if source else "",
-            "url": final,
-            "title": title[:240],
-            "text": text,
-            "published_at": published.isoformat() if published else None,
-            "web_context": source is None,
-            "analysis": {"ref_note": "найдено поиском в интернете"},
-        }
-        items.append(item)
-        seen.add(final.rstrip("/"))
-    return items
+def _open_page(client, robots, limiter, url: str, user_agent: str) -> dict | None:
+    if not robots.allowed(url, fetcher=lambda target, http=client: _safe_text(http, target)):
+        return None
+    limiter.wait(url)
+    try:
+        page = client.get(url, headers={"User-Agent": user_agent}, follow_redirects=True)
+    except (OSError, ValueError, httpx.HTTPError):
+        return None
+    final = str(page.url or url)
+    host = urlparse(final).netloc.lower().removeprefix("www.")
+    if host.endswith("news.google.com"):
+        return None
+    if looks_like_paywall(page.status_code, page.text):
+        return None
+    text = html_to_text(page.text)
+    if len(text) < 80:
+        return None
+    return {"url": final, "text": text, "html": page.text, "published": _published_from_html(page.text)}
 
 
-def _discover(client, api_key: str, since, until) -> list[str]:
-    if api_key:
-        try:
-            found = search_web(api_key, since, until)
-        except (OSError, ValueError, httpx.HTTPError, KeyError):
-            found = []
-        if found:
-            return found
-    return google_news_urls(client, since, until)
+def _already_collected(draft: Draft, drafts: list[Draft], catalog) -> dict | None:
+    fragment = quote_fragment(draft.quote or draft.paraphrase or "")
+    if not fragment:
+        return None
+    for other in drafts:
+        if other is draft or other.forbidden:
+            continue
+        if (other.url or "").rstrip("/") == (draft.url or "").rstrip("/"):
+            continue
+        if not _own_words(other, find_source(catalog, other) or _blank_source()):
+            continue
+        if quote_is_substring(fragment, other.quote or other.text or ""):
+            return {"url": other.url, "source_name": other.source_name or "Первоисточник"}
+    return None
 
 
-def _skipped(url: str) -> bool:
-    host = urlparse(url).netloc.lower()
-    if host.startswith("www."):
-        host = host[4:]
-    return any(host == name or host.endswith("." + name) for name in _SKIP_HOSTS)
+def _own_words(draft: Draft, source) -> bool:
+    if source is None:
+        return False
+    hint = (draft.material_hint or "").upper()
+    quote = (draft.quote or "").strip()
+    text = (draft.text or "").strip()
+    if hint == "A" and quote and quote == text:
+        return True
+    speaker = (draft.person_name or draft.organ_name or "").strip().lower()
+    name = (source.name or "").strip().lower()
+    if speaker and (speaker in name or name in speaker):
+        return True
+    source_type = (getattr(source, "source_type", "") or "").lower()
+    if hint == "B" and ("официальный" in source_type or "сайт" in source_type):
+        return True
+    profile = channel_profile(source, draft.hierarchy_hint, draft.url)
+    if hint == "B" and profile["is_primary"] and not profile["is_media"]:
+        return True
+    return False
+
+
+def _cache_key(draft: Draft) -> str:
+    speaker = (draft.person_name or draft.organ_name or "").strip().lower()
+    return speaker + "|" + quote_fragment(draft.quote or draft.paraphrase or "").lower()
+
+
+def _blank_source():
+    return None
 
 
 def _safe_text(client, url: str) -> str:

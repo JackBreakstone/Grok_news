@@ -147,29 +147,53 @@ def test_zelensky_post_url_resolves_the_telegram_channel():
     assert "ZelenskyyUa" in x_source.url
 
 
-def test_web_urls_skip_social_and_keep_citations():
+def test_web_urls_keep_the_speakers_own_page():
     from news_agent.skills.web_search import extract_web_urls
 
     payload = {
         "citations": [
-            "https://www.reuters.com/world/europe/story",
-            "https://x.com/someone/status/1",
+            "https://www.president.gov.ua/news/statement",
+            "https://x.com/ZelenskyyUa/status/1",
         ],
-        "output": [{"type": "message", "content": [{"text": "see https://example.com/open-copy"}]}],
+        "output": [{"type": "message", "content": [{"text": "reprint https://www.reuters.com/world/story"}]}],
     }
     urls = extract_web_urls(payload)
-    assert urls[0] == "https://www.reuters.com/world/europe/story"
-    assert "https://example.com/open-copy" in urls
-    assert all("x.com" not in url for url in urls)
+    assert urls[0] == "https://www.president.gov.ua/news/statement"
+    assert "https://x.com/ZelenskyyUa/status/1" in urls
 
 
-def test_open_page_outside_registry_is_marked_for_context():
-    from datetime import datetime
-
+def test_reprint_search_accepts_only_a_page_with_the_same_words():
     from news_agent.ingestion.html_fetch import RateLimiter
     from news_agent.ingestion.robots import RobotsCache
-    from news_agent.skills.web_search import run_internet_search
-    from news_agent.timeutil import UTC3
+    from news_agent.models import Draft
+    from news_agent.skills.web_search import is_reprint, seek_originals
+
+    catalog = load_catalog()
+    speech = "Европа продолжит военную помощь Украине, пока идёт война и пока это нужно Киеву."
+    reprint = Draft(
+        item_id="reprint",
+        source_name="Reuters — мир (RSS нет, только сайт)",
+        source_url="https://www.reuters.com/world/",
+        url="https://www.reuters.com/world/europe/macron-reprint",
+        title="Macron",
+        text=f"Reuters reports. {speech} More copy follows.",
+        quote=speech,
+        person_name="Эммануэль Макрон",
+        material_hint="A",
+    )
+    own = Draft(
+        item_id="own",
+        source_name="Эммануэль Макрон",
+        source_url="https://x.com/EmmanuelMacron",
+        url="https://x.com/EmmanuelMacron/status/1",
+        title="EmmanuelMacron",
+        text=speech,
+        quote=speech,
+        person_name="Эммануэль Макрон",
+        material_hint="A",
+    )
+    assert is_reprint(reprint, catalog) is True
+    assert is_reprint(own, catalog) is False
 
     class Page:
         def __init__(self, url, text, status_code=200):
@@ -179,60 +203,64 @@ def test_open_page_outside_registry_is_marked_for_context():
 
     class Client:
         def get(self, url, **kwargs):
-            if "closed" in url:
+            if url.endswith("/closed"):
                 return Page(url, "subscribe to continue", 402)
-            body = "<html><head><title>Удар по Киеву</title></head><body>" + (
-                "Россия нанесла ракетный удар по Киеву. " * 30
-            ) + "</body></html>"
-            return Page(url, body)
+            if url.endswith("/other"):
+                return Page(url, "<html><body>" + ("Совсем другой текст. " * 20) + "</body></html>")
+            return Page(url, "<html><title>Офис президента</title><body>" + speech + "</body></html>")
 
-    catalog = load_catalog()
-    items = run_internet_search(
+    seek_originals(
+        [reprint],
+        catalog,
         client=Client(),
         robots=RobotsCache("test", respect=False),
         limiter=RateLimiter(0),
-        catalog=catalog,
-        since=datetime(2026, 11, 4, 15, tzinfo=UTC3),
-        until=datetime(2026, 11, 4, 18, tzinfo=UTC3),
         user_agent="test",
-        known_urls={"https://example.com/already"},
-        urls=["https://example.com/already", "https://example.com/closed", "https://example.com/kyiv-strike"],
+        lookup=lambda draft: ["https://example.com/closed", "https://example.com/other", "https://example.com/original"],
     )
-    assert len(items) == 1
-    assert items[0]["url"] == "https://example.com/kyiv-strike"
-    assert items[0]["web_context"] is True
-    assert items[0]["source_name"] == "Поиск в интернете"
-    assert items[0]["analysis"]["ref_note"] == "найдено поиском в интернете"
+    assert reprint.original_url == "https://example.com/original"
+    assert reprint.original_missing is False
+
+    missed = reprint.model_copy(update={"item_id": "miss", "original_url": "", "url": "https://www.reuters.com/world/europe/other-reprint"})
+    seek_originals(
+        [missed],
+        catalog,
+        client=Client(),
+        robots=RobotsCache("test", respect=False),
+        limiter=RateLimiter(0),
+        user_agent="test",
+        lookup=lambda draft: ["https://example.com/other"],
+    )
+    assert missed.original_url == ""
+    assert missed.original_missing is True
 
 
-def test_web_context_outside_registry_stays_out_of_the_main_file():
+def test_original_becomes_the_base_and_reprint_stays_a_reference():
     from datetime import datetime
 
     from news_agent.models import Draft
-    from news_agent.rules.engine import evaluate, forbidden_source
+    from news_agent.rules.engine import evaluate
     from news_agent.timeutil import UTC3
 
     catalog = load_catalog()
-    text = (
-        "Президент Франции Эммануэль Макрон заявил: "
-        "«Европа продолжит военную помощь Украине, пока идёт война.»"
-    )
+    speech = "Европа продолжит военную помощь Украине, пока идёт война и пока это нужно Киеву."
     draft = Draft(
-        item_id="web",
-        source_name="Поиск в интернете",
-        url="https://example.com/macron-ukraine",
+        item_id="reprint",
+        source_name="Reuters — мир (RSS нет, только сайт)",
+        source_url="https://www.reuters.com/world/",
+        url="https://www.reuters.com/world/europe/macron-reprint",
         title="Макрон о помощи Украине",
-        text=text,
+        text=f"Агентство передаёт. {speech}",
         published_at=datetime(2026, 11, 4, 16, tzinfo=UTC3),
         language="ru",
-        quote="Европа продолжит военную помощь Украине, пока идёт война.",
+        quote=speech,
         quote_valid=True,
         person_name="Эммануэль Макрон",
-        web_context=True,
+        material_hint="A",
         topics=["T-3.4"],
+        original_url="https://www.elysee.fr/macron-ukraine",
+        original_source_name="Президент Франции",
     )
-    assert forbidden_source(draft, None, catalog) is False
-    assert forbidden_source(draft.model_copy(update={"web_context": False}), None, catalog) is True
     statement, reason = evaluate(
         draft,
         catalog,
@@ -240,6 +268,19 @@ def test_web_context_outside_registry_stays_out_of_the_main_file():
         datetime(2026, 11, 4, 18, tzinfo=UTC3),
     )
     assert statement is not None, reason
-    assert statement.bucket == "context"
-    assert "поиске" in statement.context_reason or "поиском" in statement.context_reason
+    assert statement.bucket == "main"
+    assert statement.refs[0].is_base is True
+    assert statement.refs[0].url == "https://www.elysee.fr/macron-ukraine"
+    assert statement.refs[0].note == "первоисточник"
+    assert statement.refs[1].is_base is False
+    assert "перепечатка" in statement.refs[1].note
+    missed = draft.model_copy(update={"original_url": "", "original_missing": True, "item_id": "missed"})
+    statement, reason = evaluate(
+        missed,
+        catalog,
+        datetime(2026, 11, 4, 15, tzinfo=UTC3),
+        datetime(2026, 11, 4, 18, tzinfo=UTC3),
+    )
+    assert statement is not None, reason
+    assert any(note.startswith("ПЕРВОИСТОЧНИК НЕ НАЙДЕН") for note in statement.service_notes)
 

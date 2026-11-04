@@ -35,7 +35,7 @@ def forbidden_source(draft: Draft, source: SourceRecord | None, catalog: Catalog
     if any(token in url for token in ("ai-generated", "chatgpt.com", "/mirror-reprint")):
         return True
     if source is None:
-        return not draft.web_context
+        return True
     if source.is_candidate and not catalog.activate_candidates:
         return True
     return not source.enabled and not source.is_candidate
@@ -412,13 +412,11 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
             bucket = "context"
             context_reason = context_reason or f"г — {outside_reason or 'вне списка тем'}"
 
-    if draft.web_context and source is None and bucket == "main":
-        bucket = "context"
-        context_reason = context_reason or (
-            "найдено поиском в интернете; источник вне реестра, в основной корпус не входит"
+    if draft.original_missing:
+        _append(
+            notes,
+            "ПЕРВОИСТОЧНИК НЕ НАЙДЕН: поиск в интернете выполнен, открытая страница с этой речью не найдена",
         )
-    if draft.web_context:
-        _append(notes, "найдено поиском в интернете")
 
     language = (draft.language or "").lower()
     translation = draft.translation
@@ -455,6 +453,31 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
         paraphrase=paraphrase,
     )
     refs = [ref]
+    if draft.original_url:
+        origin_source = find_source(
+            catalog,
+            Draft(item_id="origin", source_name=draft.original_source_name, url=draft.original_url, text=""),
+        )
+        origin_profile = channel_profile(origin_source, "post", draft.original_url)
+        ref.is_base = False
+        ref.note = (ref.note + "; " if ref.note else "") + "перепечатка"
+        origin = SourceRef(
+            source_name=draft.original_source_name or (origin_source.name if origin_source else "Первоисточник"),
+            url=draft.original_url,
+            published_at=draft.published_at,
+            note="первоисточник",
+            hierarchy=int(origin_profile["hierarchy"]) if origin_source else 2,
+            priority=int(origin_profile["priority"]) if origin_source else ref.priority,
+            is_official_site=bool(origin_profile["is_official_site"]) if origin_source else False,
+            is_social=bool(origin_profile["is_social"]) if origin_source else False,
+            is_media=bool(origin_profile["is_media"]) if origin_source else False,
+            is_primary=bool(origin_profile["is_primary"]) if origin_source else False,
+            is_base=True,
+            outlet_key=outlet_key(draft.original_url, draft.original_source_name or "Первоисточник"),
+            quote=quote_text,
+            paraphrase=paraphrase,
+        )
+        refs = [origin, ref]
     for sibling in draft.sibling_refs:
         sib_url = str(sibling.get("url") or "")
         refs.append(
