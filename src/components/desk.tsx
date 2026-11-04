@@ -367,8 +367,15 @@ export function Desk() {
           </div>
           <p className="mt-2 text-xs text-muted">* с конца периода предыдущего обзора</p>
 
-          <div className="mt-3 rounded-2xl border border-line bg-sheet px-3 py-3 text-sm">
-            {dotted(since)} – {dotted(until)} мск · {hoursLabel(since, until)} ч
+          <div className="mt-3" style={{ containerType: "inline-size" }}>
+            <div className="flex min-h-14 items-center rounded-2xl border border-line bg-sheet px-1 shadow-sm">
+              <p
+                className="w-full text-center font-semibold tabular-nums text-[8.6cqi] sm:text-[4.3cqi]"
+                style={{ lineHeight: 1.2 }}
+              >
+                {dotted(since)} – {dotted(until)} мск · {hoursLabel(since, until)} ч
+              </p>
+            </div>
           </div>
 
           <button
