@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Calendar, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import reviewJson from "@/data/review.json";
 import { readAgentRun, readCurrentAgentRun, startAgentRun } from "@/lib/agent-run";
 
@@ -90,11 +90,29 @@ function addHours(wall: string, hours: number) {
   return msToWall(wallToMs(wall) + hours * 60 * 60 * 1000);
 }
 
-function spaced(wall: string) {
-  const [date, time] = wall.split("T");
-  const [year, month, day] = date.split("-");
-  const [hour, minute] = time.split(":");
-  return `${day} . ${month} . ${year} ,  ${hour} : ${minute}`;
+function wallToText(wall: string) {
+  return dotted(wall);
+}
+
+function textToWall(text: string) {
+  const compact = text.replace(/\s+/g, " ").trim();
+  const local = compact.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})[,\s]+(\d{1,2}):(\d{2})$/);
+  const iso = compact.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/);
+  if (local) return validWall(local[3], local[2], local[1], local[4], local[5]);
+  if (iso) return validWall(iso[1], iso[2], iso[3], iso[4], iso[5]);
+  return null;
+}
+
+function validWall(year: string, month: string, day: string, hour: string, minute: string) {
+  const y = Number(year);
+  const m = Number(month);
+  const d = Number(day);
+  const h = Number(hour);
+  const min = Number(minute);
+  if (m < 1 || m > 12 || d < 1 || d > 31 || h > 23 || min > 59) return null;
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d) return null;
+  return `${y}-${pad(m)}-${pad(d)}T${pad(h)}:${pad(min)}`;
 }
 
 function dotted(wall: string) {
@@ -222,7 +240,10 @@ export function Desk() {
     void readCurrentAgentRun({ data: {} }).then((status) => {
       if (!alive || !status) return;
       if (status.since) setSince(status.since.slice(0, 16));
-      if (status.until) setUntil(status.until.slice(0, 16));
+      if (status.until) {
+        setPreviousEnd(status.until.slice(0, 16));
+        setUntil(status.until.slice(0, 16));
+      }
       if (status.status === "running") {
         setRunning(true);
         setFailed(false);
@@ -244,8 +265,13 @@ export function Desk() {
   const invalid = wallToMs(since) >= wallToMs(until);
 
   function choosePreset(next: Exclude<Preset, null>) {
+    if (next === "prev") {
+      setSince(previousEnd);
+      setUntil(nowWall());
+      setPreset(next);
+      return;
+    }
     const end = until;
-    if (next === "prev") setSince(previousEnd);
     if (next === "1") setSince(addHours(end, -1));
     if (next === "3") setSince(addHours(end, -3));
     if (next === "8") setSince(addHours(end, -8));
@@ -275,8 +301,10 @@ export function Desk() {
               <span className="status-led" />
               Новостной агент
             </h1>
-            <p className="mx-auto mt-2 max-w-xs text-sm text-muted">
-              Заявления европейских официальных лиц о ситуации вокруг Украины
+            <p className="mt-2 text-center text-sm leading-snug text-muted">
+              Заявления европейских официальных лиц
+              <br />
+              о ситуации вокруг Украины
             </p>
           </div>
 
@@ -356,22 +384,43 @@ function DateField({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const [text, setText] = useState(wallToText(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setText(wallToText(value));
+  }, [value, focused]);
+
   return (
     <label className="block">
       <span className="mb-1 block text-xs font-semibold tracking-wide text-muted">{label}</span>
-      <span className="relative flex min-h-12 items-center rounded-2xl border border-line bg-sheet px-3 shadow-sm">
-        <span className="pointer-events-none pr-6 text-sm tracking-wide">{spaced(value)}</span>
-        <Calendar className="pointer-events-none absolute right-3 h-4 w-4 text-muted" aria-hidden />
-        <input
-          type="datetime-local"
-          className="absolute inset-0 cursor-pointer opacity-0"
-          value={value}
-          onChange={(event) => {
-            if (event.target.value) onChange(event.target.value);
-          }}
-          aria-label={label === "С" ? "Начало периода, московское время" : "Конец периода, московское время"}
-        />
-      </span>
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="ДД.ММ.ГГГГ ЧЧ:ММ"
+        className="min-h-12 w-full rounded-2xl border border-line bg-sheet px-3 text-sm tracking-wide shadow-sm outline-none"
+        value={text}
+        aria-label={label === "С" ? "Начало периода, московское время" : "Конец периода, московское время"}
+        onFocus={() => setFocused(true)}
+        onChange={(event) => {
+          const next = event.target.value;
+          setText(next);
+          const parsed = textToWall(next);
+          if (parsed) onChange(parsed);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          const parsed = textToWall(text);
+          if (!parsed) {
+            setText(wallToText(value));
+            return;
+          }
+          onChange(parsed);
+          setText(wallToText(parsed));
+        }}
+      />
     </label>
   );
 }
