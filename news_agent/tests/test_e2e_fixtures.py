@@ -39,7 +39,8 @@ def test_fixture_review_matches_file_spec(tmp_path, demo_items):
     assert "УДАЛЕНО:" in text
     assert "web.archive.org" in text
     assert "АРХИВ:" in text
-    assert "ДАТА ВЫСКАЗЫВАНИЯ НЕ УСТАНОВЛЕНА" in text
+    assert "пост в Телеграме" in text
+    assert "ДАТА ВЫСКАЗЫВАНИЯ НЕ УСТАНОВЛЕНА" not in text
     assert "ВНЕ СПИСКА ТЕМ" in text
     assert "СКЛЕЙКА:" in text
     assert re.search(r"T-3\.1(?!\d)", text) is None

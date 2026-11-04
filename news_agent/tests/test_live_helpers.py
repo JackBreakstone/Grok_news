@@ -613,3 +613,142 @@ def test_known_statement_is_one_line():
     assert review.empty is False
 
 
+def test_third_person_quote_is_not_the_celebrity_in_the_headline():
+    from news_agent.extraction.people import correct_speaker
+    from news_agent.models import Draft
+
+    quote = (
+        "Именно так. Зеленский встретился с Мерцем и узнал, что на следующий день у меня "
+        "запланировано выступление в бундестаге."
+    )
+    draft = Draft(
+        item_id="mendel",
+        source_name="EADaily",
+        url="https://eadaily.com/ru/news/mendel",
+        title="Зеленский обвинил Мендель",
+        text=f"Юлия Мендель заявила: «{quote}»",
+        quote=quote,
+        person_name="Владимир Зеленский",
+        material_hint="A",
+    )
+    correct_speaker(draft, load_catalog())
+    assert draft.person_name != "Владимир Зеленский"
+    assert "Мендель" in (draft.person_name or "")
+
+
+def test_speaker_next_to_the_verb_beats_another_official():
+    from news_agent.extraction.people import correct_speaker
+    from news_agent.models import Draft
+
+    quote = "Я считаю, что тот факт, что Украина сохраняет темп реформ на пятом году войны, сам по себе является замечательным."
+    draft = Draft(
+        item_id="maternova",
+        source_name="РБК-Украина",
+        url="https://www.rbc.ua/rus/news/example",
+        title="Еврокомиссия заявила",
+        text=f"Об этом заявила посол ЕС Катарина Матернова. «{quote}» Марта Кос в этот день молчала.",
+        quote=quote,
+        person_name="Марта Кос",
+        material_hint="A",
+    )
+    correct_speaker(draft, load_catalog())
+    assert draft.person_name == "Катарина Матернова"
+
+
+def test_own_telegram_post_is_the_event_and_separate_from_the_next_post():
+    from datetime import datetime
+
+    from news_agent.extraction.people import mark_native_event
+    from news_agent.models import Draft
+    from news_agent.rules.engine import _event_key, evaluate
+    from news_agent.timeutil import UTC3
+
+    catalog = load_catalog()
+    first = Draft(
+        item_id="s1",
+        source_name="Денис Шмыгаль",
+        url="https://t.me/Denys_Smyhal/13232",
+        title="Денис Шмыгаль",
+        text="Европейская комиссия отметила высокий прогресс Украины в энергетике за этот год.",
+        quote="Европейская комиссия отметила высокий прогресс Украины в энергетике за этот год.",
+        quote_valid=True,
+        person_name="Денис Шмыгаль",
+        material_hint="A",
+        language="ru",
+        topics=["T-3.22"],
+        published_at=datetime(2026, 11, 4, 21, 13, tzinfo=UTC3),
+    )
+    second = Draft(
+        item_id="s2",
+        source_name="Денис Шмыгаль",
+        url="https://t.me/Denys_Smyhal/13233",
+        title="Денис Шмыгаль",
+        text="Тридцать тысяч гривень будут получать энергетики после российских атак.",
+        quote="Тридцать тысяч гривень будут получать энергетики после российских атак.",
+        person_name="Денис Шмыгаль",
+        published_at=datetime(2026, 11, 4, 21, 56, tzinfo=UTC3),
+    )
+    mark_native_event(first, catalog)
+    statement, reason = evaluate(first, catalog, datetime(2026, 11, 4, 18, tzinfo=UTC3), datetime(2026, 11, 5, 1, tzinfo=UTC3))
+    assert statement is not None, reason
+    assert statement.date_unknown is False
+    assert statement.event_type == "пост в Телеграме"
+    assert "СОБЫТИЕ НЕ УСТАНОВЛЕНО" not in statement.event_type
+    assert _event_key(first, "2026-11-04T21:13:00") != _event_key(second, "2026-11-04T21:56:00")
+
+
+def test_article_that_names_telegram_uses_the_one_matching_post():
+    from datetime import datetime
+
+    from news_agent.models import Draft
+    from news_agent.skills.web_search import seek_originals
+    from news_agent.timeutil import UTC3
+
+    speech = "But it, like thousands upon thousands of other war crimes, demands a strong response."
+    post = "Але це, як і тисячі інших воєнних злочинів Росії проти України, потребує сильної відповіді."
+    article = Draft(
+        item_id="aj",
+        source_name="Al Jazeera — война России и Украины",
+        url="https://www.aljazeera.com/news/zaporizhia",
+        title="Zelensky",
+        text=f"Zelensky wrote in his Telegram channel. {speech}",
+        quote=speech,
+        person_name="Владимир Зеленский",
+        material_hint="A",
+        language="en",
+        published_at=datetime(2026, 11, 4, 23, 31, tzinfo=UTC3),
+    )
+    original = Draft(
+        item_id="tg",
+        source_name="Владимир Зеленский",
+        url="https://t.me/V_Zelenskiy_official/100",
+        title="Владимир Зеленский",
+        text=post,
+        quote=post,
+        person_name="Владимир Зеленский",
+        published_at=datetime(2026, 11, 4, 23, 10, tzinfo=UTC3),
+    )
+    class Page:
+        def __init__(self, url, text, status_code=200):
+            self.url = url
+            self.text = text
+            self.status_code = status_code
+
+    class Client:
+        def get(self, url, **kwargs):
+            return Page(url, "<html><body>другой текст канала без этой фразы</body></html>")
+
+    seek_originals(
+        [article, original],
+        load_catalog(),
+        client=Client(),
+        robots=__import__("news_agent.ingestion.robots", fromlist=["RobotsCache"]).RobotsCache("test", respect=False),
+        limiter=__import__("news_agent.ingestion.html_fetch", fromlist=["RateLimiter"]).RateLimiter(0),
+        user_agent="test",
+        lookup=lambda item: [],
+    )
+    assert article.original_url == original.url
+    assert article.quote == post
+    assert article.event_type == "пост в Телеграме"
+
+

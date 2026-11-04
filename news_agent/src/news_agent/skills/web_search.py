@@ -128,12 +128,26 @@ def seek_originals(
                     api_key="" if lookup is not None else api_key,
                     videos=youtube_videos,
                 )
+        if cache[key] is None:
+            cache[key] = _named_channel_post(draft, drafts, catalog)
+        if cache[key] is None:
+            cache[key] = _fetch_channel_post(
+                draft,
+                catalog,
+                client=client,
+                robots=robots,
+                limiter=limiter,
+                user_agent=user_agent,
+            )
         found = cache[key]
         if found:
             draft.original_url = str(found["url"])
             draft.original_source_name = str(found["source_name"])
             draft.original_missing = False
-            _take_full_speech(draft, str(found.get("text") or ""))
+            if found.get("channel_post"):
+                _use_channel_post(draft, found)
+            else:
+                _take_full_speech(draft, str(found.get("text") or ""))
             if found.get("transcript"):
                 draft.transcript_mark = True
                 draft.hierarchy_hint = draft.hierarchy_hint or "video"
@@ -213,6 +227,7 @@ def _search_one(draft, catalog, *, client, robots, limiter, user_agent, api_key,
                 leads = search_original_urls(api_key, draft)
             except (OSError, ValueError, httpx.HTTPError, KeyError):
                 leads = []
+    leads = _article_leads(draft, catalog) + list(leads)
     fragment = quote_fragment(draft.quote or draft.paraphrase or "")
     checked = 0
     for lead in leads:
@@ -309,6 +324,145 @@ def _own_words(draft: Draft, source) -> bool:
 def _cache_key(draft: Draft) -> str:
     speaker = (draft.person_name or draft.organ_name or "").strip().lower()
     return speaker + "|" + quote_fragment(draft.quote or draft.paraphrase or "").lower()
+
+
+def _article_leads(draft: Draft, catalog) -> list[str]:
+    leads = []
+    for url in _URL.findall(draft.text or ""):
+        clean = url.rstrip(".,);")
+        if clean.rstrip("/") != (draft.url or "").rstrip("/"):
+            leads.append(clean)
+    if _names_own_channel(draft.text or ""):
+        channel = _person_channel(draft, catalog)
+        if channel:
+            leads.append(channel)
+    return leads
+
+
+def _names_own_channel(text: str) -> bool:
+    lowered = (text or "").lower()
+    return any(word in lowered for word in ("телеграм", "telegram", "тг-канал", "tg-канал"))
+
+
+def _person_channel(draft: Draft, catalog) -> str:
+    surname = (draft.person_name or "").split()[-1].lower()
+    if len(surname) < 4:
+        return ""
+    for source in getattr(catalog, "sources", []) or []:
+        url = source.url or ""
+        if "t.me/" not in url:
+            continue
+        if surname in (source.name or "").lower():
+            return url
+    return ""
+
+
+def _named_channel_post(draft: Draft, drafts: list[Draft], catalog) -> dict | None:
+    """The article says the words are from the author's channel. One fitting post, not a guess among several."""
+    if not _names_own_channel(draft.text or ""):
+        return None
+    channel = _person_channel(draft, catalog)
+    if not channel:
+        return None
+    handle = channel.rstrip("/").split("/")[-1].lower()
+    near = []
+    for other in drafts:
+        if other is draft or handle not in (other.url or "").lower():
+            continue
+        near.append(other)
+    return _select_channel_post(draft, near)
+
+
+def _fetch_channel_post(draft, catalog, *, client, robots, limiter, user_agent) -> dict | None:
+    """Open the public channel preview when the post was not in the collected batch."""
+    if not _names_own_channel(draft.text or ""):
+        return None
+    channel = _person_channel(draft, catalog)
+    if not channel:
+        return None
+    url = channel
+    if "/s/" not in url:
+        handle = url.rstrip("/").split("/")[-1]
+        url = f"https://t.me/s/{handle}"
+    page = _open_page(client, robots, limiter, url, user_agent)
+    if page is None:
+        return None
+    from news_agent.ingestion.social import parse_public_telegram
+    from news_agent.timeutil import parse_dt
+
+    parsed = parse_public_telegram(page.get("html") or "", draft.person_name or "Telegram", url, url)
+    posts = []
+    for item in parsed:
+        posts.append(
+            Draft(
+                item_id=str(item.get("url") or "post"),
+                source_name=str(item.get("source_name") or "Telegram"),
+                url=str(item.get("url") or ""),
+                text=str(item.get("text") or ""),
+                published_at=parse_dt(item.get("published_at")),
+            )
+        )
+    return _select_channel_post(draft, posts)
+
+
+def _select_channel_post(draft: Draft, posts: list[Draft]) -> dict | None:
+    fragment = quote_fragment(draft.quote or draft.paraphrase or "")
+    textual = [post for post in posts if fragment and quote_is_substring(fragment, post.text or post.quote or "")]
+    if len(textual) == 1:
+        return _as_channel_hit(textual[0])
+    if len(textual) > 1:
+        return None
+    windowed = _within(draft, posts, 6 * 3600)
+    if len(windowed) == 1:
+        return _as_channel_hit(windowed[0])
+    close = _within(draft, posts, 90 * 60)
+    if len(close) == 1:
+        return _as_channel_hit(close[0])
+    return None
+
+
+def _within(draft: Draft, posts: list[Draft], seconds: int) -> list[Draft]:
+    if draft.published_at is None:
+        return []
+    found = []
+    for post in posts:
+        if post.published_at is None:
+            continue
+        delta = (draft.published_at - post.published_at).total_seconds()
+        if 0 <= delta <= seconds:
+            found.append(post)
+    return found
+
+
+def _as_channel_hit(post: Draft) -> dict:
+    return {
+        "url": post.url,
+        "source_name": post.source_name or "Telegram",
+        "text": post.text or post.quote or "",
+        "published_at": post.published_at,
+        "channel_post": True,
+    }
+
+
+def _use_channel_post(draft: Draft, found: dict) -> None:
+    speech = (found.get("text") or "").strip()
+    if len(speech) >= 40:
+        draft.quote = speech
+        draft.quote_valid = True
+        if not quote_is_substring(speech, draft.text or ""):
+            draft.text = ((draft.text or "").rstrip() + "\n\n" + speech).strip()
+        draft.translation = None
+        cyr = sum(ch.lower() in "абвгдежзийклмнопрстуфхцчшщъыьэюяёіїєґ" for ch in speech)
+        lat = sum("a" <= ch.lower() <= "z" for ch in speech)
+        if cyr > lat and cyr > 20:
+            draft.language = "uk" if any(ch in speech.lower() for ch in "іїєґ") else "ru"
+    when = found.get("published_at")
+    if when is not None and draft.statement_at is None:
+        draft.statement_at = when
+    if not (draft.event_type or "").strip():
+        draft.event_type = "пост в Телеграме"
+    if not (draft.event_title or "").strip():
+        draft.event_title = "пост в Телеграме"
 
 
 def _take_full_speech(draft: Draft, page: str) -> None:

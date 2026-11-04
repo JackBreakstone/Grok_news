@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 
 from news_agent.extraction.heuristic import draft_from_raw
-from news_agent.extraction.people import bind_author
+from news_agent.extraction.people import bind_author, correct_speaker, mark_native_event, note_known_form
 from news_agent.ingestion.collector import collect_live, load_fixture_items
 from news_agent.models import ReviewDocument
 from news_agent.nlp.base import MockLLM, NoneLLM
@@ -116,6 +116,9 @@ def run_agent(
             storage.conn.commit()
     for draft in drafts:
         bind_author(draft, catalog)
+        correct_speaker(draft, catalog)
+        mark_native_event(draft, catalog)
+        note_known_form(draft)
     drafts = _collapse_echoes(drafts)
     for draft in drafts:
         if not draft.description or _chrome(draft.description):

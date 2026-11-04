@@ -274,6 +274,216 @@ def bind_author(draft: Draft, catalog: Catalog) -> None:
         _bind_organ(draft, source, limit=1800)
 
 
+def quote_talks_about(quote: str, person_name: str) -> bool:
+    """The named person is discussed in the third person while someone else says 'I'."""
+    surname = (person_name or "").split()[-1]
+    if len(surname) < 4 or not quote:
+        return False
+    if not re.search(rf"(?<![\w]){re.escape(surname)}", quote, flags=re.IGNORECASE):
+        return False
+    return re.search(r"(?<![\w])(я|мне|меня|мной|мой|моя|мои|моё|мое|у меня)(?![\w])", quote, flags=re.IGNORECASE) is not None
+
+
+_NAME = re.compile(r"[A-ZА-ЯІЇЄҐ][a-zа-яіїєґ'’-]{2,}(?:\s+[A-ZА-ЯІЇЄҐ][a-zа-яіїєґ'’-]{2,})?")
+
+
+def speaker_beside_quote(text: str, quote: str, persons: list[PersonRecord]) -> str:
+    """The name touching the speech verb, not a celebrity or a city elsewhere in the sentence."""
+    if not text or not quote:
+        return ""
+    probe = quote.strip()[:48]
+    index = text.find(probe)
+    if index < 0:
+        return ""
+    window = text[max(0, index - 240) : index]
+    lowered = window.lower()
+    positions = [lowered.rfind(verb) for verb in _SPEECH if verb in lowered]
+    positions = [pos for pos in positions if pos >= 0]
+    if not positions:
+        return ""
+    pos = max(positions)
+    before = window[:pos]
+    after = window[pos : pos + 90]
+    zone = before[-80:] + " " + after[:70]
+    person = find_person_in_text(zone, persons)
+    if person is not None and re.search(
+        rf"(?<![\w]){re.escape(person.full_name.split()[-1])}(?![\w])", zone, flags=re.IGNORECASE
+    ):
+        return person.full_name
+    before_name = re.search(
+        r"([A-ZА-ЯІЇЄҐ][a-zа-яіїєґ'’-]{2,}(?:\s+[A-ZА-ЯІЇЄҐ][a-zа-яіїєґ'’-]{2,})?)\s*$",
+        before,
+    )
+    if before_name:
+        named = _two_words(before_name.group(1))
+        if named:
+            return named
+    verb_at = max(positions)
+    verb = next((item for item in _SPEECH if lowered.rfind(item) == verb_at), "")
+    tail = after[len(verb) :]
+    for match in re.finditer(
+        r"[A-ZА-ЯІЇЄҐ][a-zа-яіїєґ'’-]{2,}(?:\s+[A-ZА-ЯІЇЄҐ][a-zа-яіїєґ'’-]{2,})?",
+        tail,
+    ):
+        named = _two_words(match.group(0))
+        if named:
+            return named
+    return ""
+
+
+def _two_words(name: str) -> str:
+    """A city or a one-word role is not a speaker. A person here has a given name and a surname."""
+    parts = [part for part in (name or "").split() if part and not part.isupper()]
+    if len(parts) < 2:
+        return ""
+    return " ".join(parts[:3])
+
+
+def _close_name(assigned: str, raw: str, persons: list[PersonRecord]) -> bool:
+    """True only when the name at the verb is the assigned person, not that name compared with itself."""
+    person = match_person(assigned, persons)
+    if person is None:
+        return False
+    sample = (raw or "").lower().split()[-1]
+    if len(sample) < 4:
+        return False
+    tokens = list(_aliases(person))
+    tokens.append(_translit(person.full_name.split()[-1]))
+    for token in tokens:
+        other = token.lower().split()[-1]
+        if not other:
+            continue
+        if sample == other:
+            return True
+        if len(sample) == len(other) and len(sample) >= 4 and sum(a != b for a, b in zip(sample, other)) <= 1:
+            return True
+    return False
+
+
+_OFFICE = (
+    "посол", "министр", "премьер", "президент", "комиссар", "канцлер",
+    "ambassador", "minister", "president", "commissioner", "secretary", "chancellor",
+)
+
+
+def _office_before(text: str, name: str) -> str:
+    """The office the article itself puts in front of the speaker. Nothing is added."""
+    if not text or not name:
+        return ""
+    index = text.lower().find(name.lower())
+    if index < 0:
+        return ""
+    window = text[max(0, index - 80) : index]
+    lowered = window.lower()
+    cut = 0
+    for verb in _SPEECH:
+        pos = lowered.rfind(verb)
+        if pos >= 0:
+            cut = max(cut, pos + len(verb))
+    office = re.sub(r"\s+", " ", window[cut:]).strip(" \n\t,.:;—-«»\"'")
+    if not office or len(office) > 60:
+        return ""
+    if not any(stem in office.lower() for stem in _OFFICE):
+        return ""
+    return office
+
+
+def correct_speaker(draft: Draft, catalog: Catalog) -> None:
+    """A catalog celebrity from the headline is not the speaker if the quote or the verb says otherwise.
+
+    A post on the person's own channel is left as that person's words.
+    """
+    if _own_social(draft, catalog) and match_person(draft.source_name, catalog.persons):
+        return
+    quote = (draft.quote or "").strip()
+    if not quote or not draft.person_name:
+        return
+    assigned = match_person(draft.person_name, catalog.persons)
+    if assigned is None:
+        return
+    named = speaker_beside_quote(draft.text or "", quote, catalog.persons)
+    if quote_talks_about(quote, assigned.full_name):
+        draft.person_name = named or None
+        draft.speaker_from_text = bool(named) and match_person(named, catalog.persons) is None
+        if draft.speaker_from_text and not draft.position_at_time:
+            draft.position_at_time = _office_before(draft.text or "", named)
+        if not named:
+            draft.material_hint = "C"
+        return
+    if not named or _close_name(assigned.full_name, named, catalog.persons):
+        return
+    if not _proved_other_speaker(named, catalog.persons):
+        return
+    hit = match_person(named, catalog.persons)
+    draft.person_name = hit.full_name if hit else named
+    draft.speaker_from_text = hit is None
+    if hit is None and not draft.position_at_time:
+        draft.position_at_time = _office_before(draft.text or "", named)
+
+
+def _proved_other_speaker(named: str, persons: list[PersonRecord]) -> bool:
+    """A different catalog person, or a Cyrillic name written next to the verb. A Latin respelling is not proof."""
+    if match_person(named, persons) is not None:
+        return True
+    return re.search(r"[а-яіїєґ]", named, flags=re.IGNORECASE) is not None
+
+
+_GENERIC_EVENT = {"", "пост", "заявление", "сообщение", "событие"}
+_TG_SAID = re.compile(
+    r"(телеграм\w*|telegram|тг-канал).{0,48}(напис|заяв|сказ|wrote|posted|said)"
+    r"|(напис|заяв|сказ|wrote|posted|said).{0,48}(телеграм\w*|telegram|тг-канал)",
+    re.IGNORECASE,
+)
+
+
+def mark_native_event(draft: Draft, catalog: Catalog) -> None:
+    """A post on the speaker's own channel is the event. Its publication time is the statement time."""
+    url = (draft.url or "").lower()
+    if "news.google." in url:
+        return
+    source = find_source(catalog, draft)
+    kind = ""
+    if "t.me/" in url:
+        kind = "пост в Телеграме"
+    elif source is not None and _official_site(source) and not _is_media_source(source):
+        kind = "сообщение на сайте"
+    elif source is not None and _own_social(draft, catalog):
+        kind = "сообщение в соцсети"
+    if not kind:
+        return
+    if draft.statement_at is None:
+        draft.statement_at = draft.published_at
+    if (draft.event_type or "").strip().lower() in _GENERIC_EVENT:
+        draft.event_type = kind
+    if (draft.event_title or "").strip().lower() in _GENERIC_EVENT:
+        draft.event_title = kind
+
+
+def note_known_form(draft: Draft) -> None:
+    """The article already names the form (a Telegram post, a briefing). Do not leave the event blank."""
+    if (draft.event_type or "").strip():
+        return
+    text = draft.text or ""
+    if _TG_SAID.search(text):
+        draft.event_type = "пост в Телеграме"
+        if not (draft.event_title or "").strip():
+            draft.event_title = "пост в Телеграме"
+        return
+    lowered = text[:500].lower().replace("ё", "е")
+    for needle, label in (
+        ("пресс-конференц", "пресс-конференция"),
+        ("press conference", "пресс-конференция"),
+        ("брифинг", "брифинг"),
+        ("briefing", "брифинг"),
+        ("выступлени", "выступление"),
+    ):
+        if needle in lowered:
+            draft.event_type = label
+            if not (draft.event_title or "").strip():
+                draft.event_title = label
+            return
+
+
 def _official_site(source) -> bool:
     kind = (source.source_type or "").lower()
     return "сайт" in kind or "пресс-релизов" in kind

@@ -87,6 +87,7 @@ class Draft(BaseModel):
     paraphrase_valid: bool = False
     person_name: str | None = None
     position_at_time: str | None = None
+    speaker_from_text: bool = False
     country: str | None = None
     organ_name: str | None = None
     material_hint: str | None = None

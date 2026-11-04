@@ -264,6 +264,13 @@ def _author_token(person: PersonRecord | None, organ: str, draft: Draft) -> str:
 def _event_key(draft: Draft, moment_iso: str) -> str:
     if draft.event_key:
         return draft.event_key
+    opening = norm_name(draft.quote or "")[:60]
+    who = norm_name(draft.person_name or draft.organ_name or "")
+    if opening and who:
+        return f"speech-{who}-{opening}"
+    url = (draft.url or "").strip()
+    if "t.me/" in url or "/status/" in url:
+        return "post-" + norm_name(url)[:140]
     day = moment_iso[:10] if moment_iso else "undated"
     basis = norm_name(draft.event_title or draft.title or draft.item_id)[:80]
     return f"auto-{day}-{basis}"
@@ -403,7 +410,8 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
         return None, "лицо ниже ранга и нет резонансной публикации в СМИ приоритета 1"
     else:
         typical = match_typical(position, catalog.typical)
-        if typical and draft.person_name and typical.rank <= 2:
+        named_in_text = bool(draft.speaker_from_text and draft.person_name)
+        if typical and draft.person_name and (typical.rank <= 2 or (named_in_text and typical.rank <= 3)):
             not_in_directory = True
             rank = effective_rank(None, position, country, fallback=typical.rank)
             author = format_author(
@@ -412,6 +420,14 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
                 acting=draft.acting,
             )
             _append(notes, mark_not_in_directory(draft.person_name, position or typical.title, country, rank))
+        elif named_in_text:
+            not_in_directory = True
+            rank = 3
+            author = format_author(position or "", draft.person_name, acting=draft.acting)
+            _append(
+                notes,
+                mark_not_in_directory(draft.person_name, position or "должность в тексте не названа", country, rank),
+            )
         elif draft.significant:
             bucket = "context"
             author = format_author(

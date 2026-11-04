@@ -27,12 +27,18 @@ def reconstruct_quotes(drafts: list, catalog) -> list:
 
 
 def _group_key(draft) -> tuple | None:
-    """STOP-2: without an event, the fragment stays alone."""
-    event = (draft.event_key or "").strip()
+    """Same supplied event stays together. Without one, the same speaker on the same day can still be joined — but only where the words overlap."""
     who = (draft.person_name or draft.organ_name or "").strip().lower()
-    if not event or not who:
+    speech = (draft.quote or "").strip()
+    if not who or not speech:
         return None
-    return who, event
+    event = (draft.event_key or "").strip()
+    if event:
+        return ("event", who, event)
+    day = _day(draft)
+    if day is None:
+        return None
+    return ("day", who, day)
 
 
 def _reconcile(members: list, catalog) -> list:
@@ -79,6 +85,14 @@ def _one_cluster(cluster: list, catalog) -> list:
             nested.append(other)
         else:
             _remember(other, [other])
+    if len(nested) > 1:
+        anchor = next((item.event_key for item in nested if item.event_key), "")
+        if not anchor:
+            who = (base.person_name or base.organ_name or "").strip().lower()
+            anchor = f"joined-{who}-{norm_ws(base.quote or '')[:48]}"
+        for item in nested:
+            if not item.event_key:
+                item.event_key = anchor
     _remember(base, nested)
     for other in nested:
         if other is not base and not other.source_map:
