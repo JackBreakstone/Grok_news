@@ -86,6 +86,29 @@ def _russian_description(statement: Statement, *, sentences: int = 3) -> str:
     return f"Заявление по теме «{topic}»."
 
 
+def _plain_prose(text: str) -> str:
+    cleaned = _clean_desc(text)
+    cleaned = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]+", "", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip(" -—")
+
+
+def _highlight_body(statement: Statement) -> str:
+    """[кто] заявляет [где]. Затем одно-два предложения описания."""
+    who = _ru_piece(statement.author_label) or _plain_prose(statement.author_label) or "Источник"
+    place = _ru_piece(statement.event_place or "")
+    if place and "не установ" in place.lower():
+        place = ""
+    verb = "сообщает" if statement.material_type == "C" else "заявляет"
+    where = f" — {place}" if place else ""
+    detail = _first_sentences(_plain_prose(_russian_description(statement)), 2)
+    if len(detail) > 280:
+        detail = detail[:280].rsplit(" ", 1)[0].rstrip(" ,;:") + "."
+    lead = f"{who} {verb}{where}."
+    if not detail:
+        return lead
+    return f"{lead} {detail}"
+
+
 def _russian_headline(statement: Statement) -> str:
     headline = _clean_desc(statement.headline)
     if prose_is_russian(headline):
@@ -331,7 +354,7 @@ def render_review(statements: list[Statement], since, until, truncated_context: 
     highlight_lines = []
     for item in highlights:
         anchor = anchors.get(id(item), "")
-        text = _russian_description(item, sentences=2)
+        text = _highlight_body(item)
         jump = f" [к разделу](#{anchor})" if anchor else ""
         highlight_lines.append(f"- [{fmt_hm(_clock(item))}] — {text}{jump}")
 
@@ -366,7 +389,7 @@ def render_review(statements: list[Statement], since, until, truncated_context: 
             until=until,
             empty=False,
             highlights=[
-                {"time": fmt_hm(_clock(item)), "text": _russian_description(item, sentences=2)} for item in highlights
+                {"time": fmt_hm(_clock(item)), "text": _highlight_body(item)} for item in highlights
             ],  # type: ignore[list-item]
             toc=[],
             groups=structured_groups,

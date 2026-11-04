@@ -80,22 +80,28 @@ def is_bih_presidency(country: str | None, position: str | None) -> bool:
 
 
 def match_person(name: str | None, persons: list[PersonRecord]) -> PersonRecord | None:
+    """Whole words only. A short token must be the surname, not a slice of a given name."""
     target = norm_name(name)
     if not target:
         return None
+    target_tokens = target.split()
     exact = [person for person in persons if norm_name(person.full_name) == target]
     if len(exact) == 1:
         return exact[0]
     hits: list[PersonRecord] = []
     for person in persons:
         full = norm_name(person.full_name)
-        if not full:
+        full_tokens = full.split()
+        if not full_tokens:
             continue
-        if full in target or target in full:
-            hits.append(person)
+        surname = full_tokens[-1]
+        if len(surname) < 3:
             continue
-        surname = full.split()[-1]
-        if surname and surname in target.split():
+        if len(target_tokens) == 1:
+            if target_tokens[0] == surname:
+                hits.append(person)
+            continue
+        if surname in target_tokens:
             hits.append(person)
     unique = {person.full_name: person for person in hits}
     if len(unique) == 1:
@@ -159,6 +165,71 @@ def format_author(position: str, full_name: str, military_rank: str = "", acting
     if pos and name:
         return f"{pos}, {name}"
     return name or pos or "Автор не установлен"
+
+
+_GENITIVE = {
+    "австрия": "Австрии",
+    "албания": "Албании",
+    "бельгия": "Бельгии",
+    "болгария": "Болгарии",
+    "босния и герцеговина": "Боснии и Герцеговины",
+    "великобритания": "Великобритании",
+    "венгрия": "Венгрии",
+    "германия": "Германии",
+    "греция": "Греции",
+    "дания": "Дании",
+    "ес": "ЕС",
+    "ирландия": "Ирландии",
+    "исландия": "Исландии",
+    "испания": "Испании",
+    "италия": "Италии",
+    "кипр": "Кипра",
+    "латвия": "Латвии",
+    "литва": "Литвы",
+    "люксембург": "Люксембурга",
+    "мальта": "Мальты",
+    "молдова": "Молдавии",
+    "нато": "НАТО",
+    "нидерланды": "Нидерландов",
+    "норвегия": "Норвегии",
+    "польша": "Польши",
+    "португалия": "Португалии",
+    "румыния": "Румынии",
+    "северная македония": "Северной Македонии",
+    "сербия": "Сербии",
+    "словакия": "Словакии",
+    "словения": "Словении",
+    "украина": "Украины",
+    "финляндия": "Финляндии",
+    "франция": "Франции",
+    "хорватия": "Хорватии",
+    "черногория": "Черногории",
+    "чехия": "Чехии",
+    "швейцария": "Швейцарии",
+    "швеция": "Швеции",
+    "эстония": "Эстонии",
+}
+
+
+def qualify_position(position: str, country: str | None) -> str:
+    """A bare office is not enough: say whose minister, president or secretary."""
+    pos = (position or "").strip()
+    country_name = norm_name(country)
+    if not pos or not country_name:
+        return pos
+    folded = norm_name(pos)
+    if country_name in folded or (len(country_name) >= 6 and country_name[:6] in folded):
+        return pos
+    if country_name == "ес" and any(token in folded for token in ("европ", " ес", "ес ")):
+        return pos
+    if country_name == "нато" and "нато" in folded:
+        return pos
+    genitive = _GENITIVE.get(country_name)
+    if not genitive:
+        return pos
+    if norm_name(genitive) in folded:
+        return pos
+    return f"{pos} {genitive}"
 
 
 def propose_directory_line(name: str, position: str, country: str, rank: int) -> str:

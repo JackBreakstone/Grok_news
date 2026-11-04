@@ -269,3 +269,84 @@ def test_reconstruction_keeps_only_words_that_have_an_address():
     assert any(item.item_id == "conflict" for item in result)
     assert "Карта:" in (speech.ref_note or "")
 
+
+def test_nato_is_not_nosatyi_and_office_names_the_country():
+    from news_agent.extraction.people import bind_author
+    from news_agent.models import Draft
+    from news_agent.rules.engine import evaluate
+    from news_agent.rules.who import format_author, match_person, qualify_position
+    from news_agent.rendering.markdown import _highlight_body
+    from news_agent.models import Statement
+
+    catalog = load_catalog()
+    assert match_person("НАТО", catalog.persons) is None
+    assert match_person("Анатолий Носатый", catalog.persons).full_name == "Анатолий Носатый"
+    assert (
+        format_author(qualify_position("Министр обороны", "Молдова"), "Анатолий Носатый")
+        == "Министр обороны Молдавии, Анатолий Носатый"
+    )
+    assert qualify_position("Председатель Европейской комиссии", "ЕС") == "Председатель Европейской комиссии"
+    assert qualify_position("Президент", "Украина") == "Президент Украины"
+
+    nato = Draft(
+        item_id="nato",
+        source_name="НАТО",
+        source_url="https://x.com/NATO",
+        url="https://x.com/NATO/status/2118012922463138267",
+        title="NATO",
+        text=(
+            "Emerging technologies such as drones and autonomous systems are changing the future of warfare. "
+            "NATO is accelerating their adoption to ensure it has the capabilities needed to protect our one billion people."
+        ),
+        published_at=datetime(2026, 11, 4, 19, 10, tzinfo=UTC3),
+        language="en",
+    )
+    bind_author(nato, catalog)
+    assert nato.person_name is None
+    assert nato.organ_name == "НАТО"
+    assert nato.material_hint == "B"
+
+    commission = Draft(
+        item_id="ec",
+        source_name="Европейская комиссия — Press corner",
+        source_url="https://ec.europa.eu/commission/presscorner/home/en",
+        url="https://ec.europa.eu/commission/presscorner/detail/en/statement_26_2348",
+        title="Statement",
+        text=(
+            "Statement. Brussels, 4 November 2026. Today the European Commission held talks "
+            "as part of ongoing efforts to secure a sustainable peace for Ukraine."
+        ),
+        published_at=datetime(2026, 11, 4, 16, 30, tzinfo=UTC3),
+        language="en",
+    )
+    bind_author(commission, catalog)
+    assert commission.person_name is None
+    assert commission.organ_name == "Европейская комиссия"
+    assert commission.material_hint == "B"
+    statement, reason = evaluate(
+        commission,
+        catalog,
+        datetime(2026, 11, 4, 15, 0, tzinfo=UTC3),
+        datetime(2026, 11, 4, 22, 0, tzinfo=UTC3),
+    )
+    assert statement is not None, reason
+    assert statement.bucket == "main"
+    assert statement.material_type == "B"
+    assert statement.author_label == "Европейская комиссия"
+
+    line = _highlight_body(
+        Statement(
+            statement_key="n",
+            event_key="n",
+            author_label="НАТО",
+            material_type="B",
+            reliability="ВЕРОЯТНО",
+            description="Новые технологии, такие как дроны, меняют ведение войны. НАТО ускоряет их внедрение.",
+            headline="Технологии",
+            event_place="",
+        )
+    )
+    assert line.startswith("НАТО заявляет.")
+    assert "дроны" in line
+    assert "http" not in line
+

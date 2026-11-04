@@ -6,6 +6,7 @@ import re
 from news_agent.extraction.quotes import quote_is_substring
 from news_agent.models import Catalog, Draft, PersonRecord
 from news_agent.rules.engine import find_source
+from news_agent.rules.topics import mentions_subject
 from news_agent.rules.who import match_person, norm_name
 
 _CYR = {
@@ -265,9 +266,54 @@ def bind_author(draft: Draft, catalog: Catalog) -> None:
 
     if owner is None and _own_social(draft, catalog):
         source = find_source(catalog, draft)
-        body = text.strip()
-        if source is not None and 40 <= len(body) <= 1500 and not _looks_like_page(body) and quote_is_substring(body, text):
-            draft.organ_name = source.name
-            draft.quote = body
-            draft.quote_valid = True
-            draft.material_hint = "B"
+        if _bind_organ(draft, source, limit=1500):
+            return
+
+    source = find_source(catalog, draft)
+    if source is not None and _official_site(source) and not _is_media_source(source):
+        _bind_organ(draft, source, limit=1800)
+
+
+def _official_site(source) -> bool:
+    kind = (source.source_type or "").lower()
+    return "сайт" in kind or "пресс-релизов" in kind
+
+
+def _is_media_source(source) -> bool:
+    kind = (source.source_type or "").lower()
+    return "сми" in kind or "агент" in kind
+
+
+def _organ_title(source) -> str:
+    name = (source.name or "").strip()
+    if " — " in name:
+        head, tail = name.split(" — ", 1)
+        if any(word in tail.lower() for word in ("press", "rss", "новост", "видео", "аккаунт", "канал", "сайт")):
+            return head.strip() or name
+    return name
+
+
+def _bind_organ(draft: Draft, source, limit: int) -> bool:
+    """An institutional channel or official site speaks for the organ, not for a bystander."""
+    if source is None:
+        return False
+    body = (draft.text or "").strip()
+    if not (40 <= len(body) <= 6000) or _looks_like_page(body) or not mentions_subject(body):
+        return False
+    speech = body if len(body) <= limit else _cut_speech(body, limit)
+    if not speech or not quote_is_substring(speech, draft.text or ""):
+        return False
+    draft.organ_name = _organ_title(source)
+    draft.person_name = None
+    draft.quote = speech
+    draft.quote_valid = True
+    draft.material_hint = "B"
+    return True
+
+
+def _cut_speech(text: str, limit: int) -> str:
+    cut = text[:limit]
+    dot = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    if dot >= 80:
+        cut = cut[: dot + 1]
+    return cut.strip()

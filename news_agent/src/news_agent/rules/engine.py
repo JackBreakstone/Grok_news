@@ -15,6 +15,7 @@ from news_agent.rules.who import (
     is_below_rank_position,
     is_excluded_country,
     match_person,
+    qualify_position,
     match_typical,
     norm_name,
     propose_directory_line,
@@ -366,7 +367,12 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
         person = None
     elif person:
         rank = effective_rank(person, position or person.position, country)
-        author = format_author(position or person.position, person.full_name, person.military_rank, draft.acting)
+        author = format_author(
+            qualify_position(position or person.position, person.country_org or country),
+            person.full_name,
+            person.military_rank,
+            draft.acting,
+        )
         _append(notes, position_note)
     elif any(note == "АНОНИМ" for note in type_notes) or draft.anonymous:
         decision = "context"
@@ -378,12 +384,16 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
         bucket = "context"
         who = draft.person_name or "Представитель"
         pos = position or "представитель"
-        author = format_author(pos, who, acting=draft.acting)
+        author = format_author(qualify_position(pos, country or draft.country), who, acting=draft.acting)
         context_reason = f"б — страна-союзник вне Европы ({country or draft.country}); краткое упоминание по О-9.3"
         rank = 3
     elif route_below_rank(position, source, relevant) == "context":
         bucket = "context"
-        author = format_author(position or "должностное лицо", draft.person_name or "без имени", acting=draft.acting)
+        author = format_author(
+            qualify_position(position or "должностное лицо", country),
+            draft.person_name or "без имени",
+            acting=draft.acting,
+        )
         context_reason = (
             "в — лицо ниже ранга справочника; отдельно не разыскивается, "
             "заявление прошло в СМИ приоритета 1 по теме мониторинга"
@@ -396,11 +406,19 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
         if typical and draft.person_name and typical.rank <= 2:
             not_in_directory = True
             rank = effective_rank(None, position, country, fallback=typical.rank)
-            author = format_author(position or typical.title, draft.person_name, acting=draft.acting)
+            author = format_author(
+                qualify_position(position or typical.title, country),
+                draft.person_name,
+                acting=draft.acting,
+            )
             _append(notes, mark_not_in_directory(draft.person_name, position or typical.title, country, rank))
         elif draft.significant:
             bucket = "context"
-            author = format_author(position or "участник", draft.person_name or "источник", acting=draft.acting)
+            author = format_author(
+                qualify_position(position or "участник", country or draft.country),
+                draft.person_name or "источник",
+                acting=draft.acting,
+            )
             context_reason = "г — вне списка тем либо вне справочника, но событие значимо (О-10.4)"
             rank = typical.rank if typical else 3
         else:
