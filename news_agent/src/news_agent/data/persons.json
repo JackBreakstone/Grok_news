@@ -1,0 +1,1712 @@
+[
+  {
+    "ext_number": 1,
+    "country_org": "ЕС",
+    "position": "Председатель Европейской комиссии",
+    "military_rank": "",
+    "full_name": "Урсула фон дер Ляйен",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 2,
+    "country_org": "ЕС",
+    "position": "Председатель Европейского совета",
+    "military_rank": "",
+    "full_name": "Антониу Кошта",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 3,
+    "country_org": "ЕС",
+    "position": "Верховный представитель ЕС по иностранным делам и политике безопасности",
+    "military_rank": "",
+    "full_name": "Кая Каллас",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 4,
+    "country_org": "ЕС",
+    "position": "Председатель Европейского парламента",
+    "military_rank": "",
+    "full_name": "Роберта Метсола",
+    "gender": "жен.",
+    "rank": 2,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 5,
+    "country_org": "ЕС",
+    "position": "Еврокомиссар по обороне и космосу",
+    "military_rank": "",
+    "full_name": "Андрюс Кубилюс",
+    "gender": "муж.",
+    "rank": 2,
+    "data_status": "по памяти (на середину 2026), проверить"
+  },
+  {
+    "ext_number": 6,
+    "country_org": "ЕС",
+    "position": "Еврокомиссар по вопросам расширения",
+    "military_rank": "",
+    "full_name": "Марта Кос",
+    "gender": "жен.",
+    "rank": 2,
+    "data_status": "по памяти (на середину 2026), проверить"
+  },
+  {
+    "ext_number": 7,
+    "country_org": "ЕС",
+    "position": "Главный пресс-секретарь Еврокомиссии",
+    "military_rank": "",
+    "full_name": "Анита Хиппер",
+    "gender": "жен.",
+    "rank": 2,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 8,
+    "country_org": "ЕС",
+    "position": "Пресс-секретарь EEAS по иностранным делам",
+    "military_rank": "",
+    "full_name": "Кристиан Виганд",
+    "gender": "муж.",
+    "rank": 2,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 9,
+    "country_org": "НАТО",
+    "position": "Генеральный секретарь",
+    "military_rank": "",
+    "full_name": "Марк Рютте",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 10,
+    "country_org": "НАТО",
+    "position": "Заместитель генерального секретаря",
+    "military_rank": "",
+    "full_name": "Радмила Шекеринска",
+    "gender": "жен.",
+    "rank": 2,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 11,
+    "country_org": "НАТО",
+    "position": "Верховный главнокомандующий ОВС НАТО в Европе (SACEUR)",
+    "military_rank": "генерал",
+    "full_name": "Алексус Гринкевич",
+    "gender": "муж.",
+    "rank": 2,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 12,
+    "country_org": "НАТО",
+    "position": "Председатель Военного комитета",
+    "military_rank": "адмирал",
+    "full_name": "Джузеппе Каво Драгоне",
+    "gender": "муж.",
+    "rank": 2,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 13,
+    "country_org": "НАТО",
+    "position": "Официальный представитель НАТО",
+    "military_rank": "",
+    "full_name": "Эллисон Харт",
+    "gender": "жен.",
+    "rank": 2,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 14,
+    "country_org": "Австрия",
+    "position": "Федеральный президент",
+    "military_rank": "",
+    "full_name": "Александр ван дер Беллен",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 15,
+    "country_org": "Австрия",
+    "position": "Федеральный канцлер",
+    "military_rank": "",
+    "full_name": "Кристиан Штокер",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 16,
+    "country_org": "Австрия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Беате Майнль-Райзингер",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 17,
+    "country_org": "Австрия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Клаудиа Таннер",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 18,
+    "country_org": "Албания",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Байрам Бегай",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 19,
+    "country_org": "Албания",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Эдвин Рама",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 20,
+    "country_org": "Албания",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Ферит Ходжи",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 21,
+    "country_org": "Албания",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Эрмаль Нуфи",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 22,
+    "country_org": "Бельгия",
+    "position": "Король",
+    "military_rank": "",
+    "full_name": "Филипп",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 23,
+    "country_org": "Бельгия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Барт де Вевер",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 24,
+    "country_org": "Бельгия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Максим Прево",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 25,
+    "country_org": "Бельгия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Тео Франкен",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 26,
+    "country_org": "Болгария",
+    "position": "И.о. президента",
+    "military_rank": "",
+    "full_name": "Илияна Йотова",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 27,
+    "country_org": "Болгария",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Румен Радев",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 28,
+    "country_org": "Болгария",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Велислава Петрова-Чамова",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 29,
+    "country_org": "Болгария",
+    "position": "Министр национальной обороны",
+    "military_rank": "",
+    "full_name": "Димитар Стоянов",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 30,
+    "country_org": "Босния и Герцеговина",
+    "position": "Председатель президиума",
+    "military_rank": "",
+    "full_name": "Денис Бечирович",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 31,
+    "country_org": "Босния и Герцеговина",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Боряна Кришто",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 32,
+    "country_org": "Босния и Герцеговина",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Элмедин Конакович",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 33,
+    "country_org": "Босния и Герцеговина",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Зукан Хелез",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 34,
+    "country_org": "Великобритания",
+    "position": "Король",
+    "military_rank": "",
+    "full_name": "Карл III",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 35,
+    "country_org": "Великобритания",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Эндрю Бернэм",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 36,
+    "country_org": "Великобритания",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Эдвард Милибэнд",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 37,
+    "country_org": "Великобритания",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Уэзли Стритинг",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 38,
+    "country_org": "Венгрия",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Андраш Бака",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 39,
+    "country_org": "Венгрия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Петер Мадьяр",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 40,
+    "country_org": "Венгрия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Анита Орбан",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 41,
+    "country_org": "Венгрия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Ромулус Русин-Сэнди",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 42,
+    "country_org": "Германия",
+    "position": "Федеральный президент",
+    "military_rank": "",
+    "full_name": "Франк-Вальтер Штайнмайер",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 43,
+    "country_org": "Германия",
+    "position": "Федеральный канцлер",
+    "military_rank": "",
+    "full_name": "Фридрих Мерц",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 44,
+    "country_org": "Германия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Иоганн Вадефуль",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 45,
+    "country_org": "Германия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Борис Писториус",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 46,
+    "country_org": "Греция",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Константинос Тасулас",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 47,
+    "country_org": "Греция",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Кириакос Мицотакис",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 48,
+    "country_org": "Греция",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Георгиос Герапетритис",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 49,
+    "country_org": "Греция",
+    "position": "Министр национальной обороны",
+    "military_rank": "",
+    "full_name": "Николаос Дендиас",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 50,
+    "country_org": "Дания",
+    "position": "Король",
+    "military_rank": "",
+    "full_name": "Фредерик X",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 51,
+    "country_org": "Дания",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Метте Фредериксен",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 52,
+    "country_org": "Дания",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Ларс Расмуссен",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 53,
+    "country_org": "Дания",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Йеппе Бруус",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 54,
+    "country_org": "Ирландия",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Кэтрин Коннолли",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 55,
+    "country_org": "Ирландия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Михэл Мартин",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 56,
+    "country_org": "Ирландия",
+    "position": "Министр иностранных дел и обороны",
+    "military_rank": "",
+    "full_name": "Хелен Макэнти",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 57,
+    "country_org": "Исландия",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Халла Томасдоттир",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 58,
+    "country_org": "Исландия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Криструн Фростадоттир",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 59,
+    "country_org": "Исландия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Торгердюр Гуннарсдоттир",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 60,
+    "country_org": "Испания",
+    "position": "Король",
+    "military_rank": "",
+    "full_name": "Фелипе VI",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 61,
+    "country_org": "Испания",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Педро Санчес",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 62,
+    "country_org": "Испания",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Хосе Альбарес",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 63,
+    "country_org": "Испания",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Мария Роблес",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 64,
+    "country_org": "Италия",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Серджо Маттарелла",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 65,
+    "country_org": "Италия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Джорджа Мелони",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 66,
+    "country_org": "Италия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Антонио Таяни",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 67,
+    "country_org": "Италия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Гвидо Крозетто",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 68,
+    "country_org": "Кипр",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Никос Христодулидис",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026; президент одновременно возглавляет правительство"
+  },
+  {
+    "ext_number": 69,
+    "country_org": "Кипр",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Константинос Комбос",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 70,
+    "country_org": "Кипр",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Василис Палмас",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 71,
+    "country_org": "Латвия",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Эдгарс Ринкевичс",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 72,
+    "country_org": "Латвия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Андрис Кулбергс",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 73,
+    "country_org": "Латвия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Байба Браже",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 74,
+    "country_org": "Латвия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Райвис Мелнис",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 75,
+    "country_org": "Литва",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Гитанас Науседа",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 76,
+    "country_org": "Литва",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Миндаугас Синкявичус",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 77,
+    "country_org": "Литва",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Кястутис Будрис",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 78,
+    "country_org": "Литва",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Робертас Каунас",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 79,
+    "country_org": "Люксембург",
+    "position": "Великий герцог",
+    "military_rank": "",
+    "full_name": "Гийом",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 80,
+    "country_org": "Люксембург",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Люк Фриден",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 81,
+    "country_org": "Люксембург",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Ксавье Беттель",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 82,
+    "country_org": "Люксембург",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Юрико Баке",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 83,
+    "country_org": "Мальта",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Мириам Дебоно",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 84,
+    "country_org": "Мальта",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Роберт Абела",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 85,
+    "country_org": "Мальта",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Кристоф Ферн",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 86,
+    "country_org": "Молдова",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Майя Санду",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 87,
+    "country_org": "Молдова",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Александр Мунтяну",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 88,
+    "country_org": "Молдова",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Михаил Попшой",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 89,
+    "country_org": "Молдова",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Анатолий Носатый",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 90,
+    "country_org": "Нидерланды",
+    "position": "Король",
+    "military_rank": "",
+    "full_name": "Виллем-Александр",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 91,
+    "country_org": "Нидерланды",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Роб Йеттен",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 92,
+    "country_org": "Нидерланды",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Том Берендсен",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 93,
+    "country_org": "Нидерланды",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Дилан Ешильгёз-Зэгериус",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 94,
+    "country_org": "Норвегия",
+    "position": "Король",
+    "military_rank": "",
+    "full_name": "Хокон VIII",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 95,
+    "country_org": "Норвегия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Йонас Стёре",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 96,
+    "country_org": "Норвегия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Эспен Эйде",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 97,
+    "country_org": "Норвегия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Туре Сандвик",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 98,
+    "country_org": "Польша",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Кароль Навроцкий",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 99,
+    "country_org": "Польша",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Дональд Туск",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 100,
+    "country_org": "Польша",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Радослав Сикорский",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 101,
+    "country_org": "Польша",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Владислав Косиняк-Камыш",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 102,
+    "country_org": "Португалия",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Антониу Жозе Сигуру",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 103,
+    "country_org": "Португалия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Луиш Монтенегру",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 104,
+    "country_org": "Португалия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Паулу Ранжел",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 105,
+    "country_org": "Португалия",
+    "position": "Министр национальной обороны",
+    "military_rank": "",
+    "full_name": "Нуну Мелу",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 106,
+    "country_org": "Румыния",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Никушор Дан",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 107,
+    "country_org": "Румыния",
+    "position": "И.о. премьер-министра",
+    "military_rank": "",
+    "full_name": "Илие Боложан",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 108,
+    "country_org": "Румыния",
+    "position": "И.о. министра иностранных дел",
+    "military_rank": "",
+    "full_name": "Оана Цою",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 109,
+    "country_org": "Румыния",
+    "position": "И.о. министра обороны",
+    "military_rank": "",
+    "full_name": "Раду Мируцэ",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 110,
+    "country_org": "Северная Македония",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Гордана Силяновска-Давкова",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 111,
+    "country_org": "Северная Македония",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Христиан Мицкоски",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 112,
+    "country_org": "Северная Македония",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Тимчо Муцунски",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 113,
+    "country_org": "Северная Македония",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Владо Мисайловски",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 114,
+    "country_org": "Сербия",
+    "position": "И.о. президента",
+    "military_rank": "",
+    "full_name": "Анна Брнабич",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 115,
+    "country_org": "Сербия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Джуро Мацут",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 116,
+    "country_org": "Сербия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Марко Джурич",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 117,
+    "country_org": "Сербия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Братислав Гашич",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 118,
+    "country_org": "Словакия",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Петер Пеллегрини",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 119,
+    "country_org": "Словакия",
+    "position": "Председатель правительства",
+    "military_rank": "",
+    "full_name": "Роберт Фицо",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 120,
+    "country_org": "Словакия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Юрай Бланар",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 121,
+    "country_org": "Словакия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Роберт Калиняк",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 122,
+    "country_org": "Словения",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Наташа Пирц Мусар",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 123,
+    "country_org": "Словения",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Янез Янша",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 124,
+    "country_org": "Словения",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Тоне Кайзер",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 125,
+    "country_org": "Словения",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Валентин Хайдиняк",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 126,
+    "country_org": "Украина",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Владимир Зеленский",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 127,
+    "country_org": "Украина",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Сергей Корецкий",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 128,
+    "country_org": "Украина",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Андрей Сибига",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 129,
+    "country_org": "Украина",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Евгений Хмара",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 130,
+    "country_org": "Украина",
+    "position": "Глава Офиса Президента",
+    "military_rank": "",
+    "full_name": "Кирилл Буданов",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 131,
+    "country_org": "Украина",
+    "position": "Главнокомандующий ВС",
+    "military_rank": "генерал-майор",
+    "full_name": "Михаил Драпатый",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 132,
+    "country_org": "Украина",
+    "position": "Секретарь СНБО",
+    "military_rank": "",
+    "full_name": "Рустем Умеров",
+    "gender": "муж.",
+    "rank": 2,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 133,
+    "country_org": "Украина",
+    "position": "Начальник ГУР МО",
+    "military_rank": "генерал-лейтенант",
+    "full_name": "Олег Иващенко",
+    "gender": "муж.",
+    "rank": 2,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 134,
+    "country_org": "Украина",
+    "position": "Начальник генерального штаба",
+    "military_rank": "генерал-майор",
+    "full_name": "Игорь Скибюк",
+    "gender": "муж.",
+    "rank": 2,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 135,
+    "country_org": "Украина",
+    "position": "Командующий Силами беспилотных систем",
+    "military_rank": "майор",
+    "full_name": "Роберт Бровди",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 136,
+    "country_org": "Украина",
+    "position": "Первый вице-премьер-министр — министр энергетики",
+    "military_rank": "",
+    "full_name": "Денис Шмыгаль",
+    "gender": "муж.",
+    "rank": 2,
+    "data_status": "по МИД РФ / ТАСС / РИА Новости, 19.10.2026"
+  },
+  {
+    "ext_number": 137,
+    "country_org": "Украина",
+    "position": "Председатель Верховной рады",
+    "military_rank": "",
+    "full_name": "Руслан Стефанчук",
+    "gender": "муж.",
+    "rank": 2,
+    "data_status": "по МИД РФ / ТАСС / РИА Новости, 19.10.2026"
+  },
+  {
+    "ext_number": 138,
+    "country_org": "Украина",
+    "position": "Председатель Национального банка",
+    "military_rank": "",
+    "full_name": "Андрей Пышный",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "по МИД РФ / ТАСС / РИА Новости, 19.10.2026"
+  },
+  {
+    "ext_number": 139,
+    "country_org": "Украина",
+    "position": "Бывший министр обороны",
+    "military_rank": "",
+    "full_name": "Михаил Федоров",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "бывший; последняя гос. должность — министр обороны Украины (2026); по МИД РФ / ТАСС / РИА Новости, 19.10.2026"
+  },
+  {
+    "ext_number": 140,
+    "country_org": "Украина",
+    "position": "Бывший премьер-министр",
+    "military_rank": "",
+    "full_name": "Юлия Свириденко",
+    "gender": "жен.",
+    "rank": 3,
+    "data_status": "бывшая; последняя гос. должность — премьер-министр Украины (до июля 2026); по МИД РФ / ТАСС / РИА Новости, 19.10.2026"
+  },
+  {
+    "ext_number": 141,
+    "country_org": "Финляндия",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Александр Стубб",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 142,
+    "country_org": "Финляндия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Петтери Орпо",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 143,
+    "country_org": "Финляндия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Элина Валтонен",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 144,
+    "country_org": "Финляндия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Антти Хяккянен",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 145,
+    "country_org": "Франция",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Эммануэль Макрон",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 146,
+    "country_org": "Франция",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Себастьян Лекорню",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 147,
+    "country_org": "Франция",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Жан-Ноэль Барро",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 148,
+    "country_org": "Франция",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Катрин Вотрен",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 149,
+    "country_org": "Хорватия",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Зоран Миланович",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 150,
+    "country_org": "Хорватия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Андрей Пленкович",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 151,
+    "country_org": "Хорватия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Гордан Грлич-Радман",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 152,
+    "country_org": "Хорватия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Иван Анушич",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 153,
+    "country_org": "Черногория",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Яков Милатович",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 154,
+    "country_org": "Черногория",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Милойко Спайич",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 155,
+    "country_org": "Черногория",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Эрвин Ибрагимович",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 156,
+    "country_org": "Черногория",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Драган Крапович",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 157,
+    "country_org": "Чехия",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Петр Павел",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 158,
+    "country_org": "Чехия",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Андрей Бабиш",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 159,
+    "country_org": "Чехия",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Петр Мацинка",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 160,
+    "country_org": "Чехия",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Яромир Зуна",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 161,
+    "country_org": "Швейцария",
+    "position": "Президент Конфедерации",
+    "military_rank": "",
+    "full_name": "Ги Пармелан",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026; Федеральный совет коллегиален, президент меняется ежегодно"
+  },
+  {
+    "ext_number": 162,
+    "country_org": "Швейцария",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Игнацио Кассис",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 163,
+    "country_org": "Швейцария",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Мартин Пфистер",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 164,
+    "country_org": "Швеция",
+    "position": "Король",
+    "military_rank": "",
+    "full_name": "Карл XVI Густав",
+    "gender": "муж.",
+    "rank": 3,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 165,
+    "country_org": "Швеция",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Ульф Кристерссон",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 166,
+    "country_org": "Швеция",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Мария Стенергард",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 167,
+    "country_org": "Швеция",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Пол Юнсон",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 168,
+    "country_org": "Эстония",
+    "position": "Президент",
+    "military_rank": "",
+    "full_name": "Юлле Мадисе",
+    "gender": "жен.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 169,
+    "country_org": "Эстония",
+    "position": "Премьер-министр",
+    "military_rank": "",
+    "full_name": "Кристен Михал",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 170,
+    "country_org": "Эстония",
+    "position": "Министр иностранных дел",
+    "military_rank": "",
+    "full_name": "Маргус Цахкна",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  },
+  {
+    "ext_number": 171,
+    "country_org": "Эстония",
+    "position": "Министр обороны",
+    "military_rank": "",
+    "full_name": "Мартин Херем",
+    "gender": "муж.",
+    "rank": 1,
+    "data_status": "сверено с перечнем от 29.09.2026"
+  }
+]

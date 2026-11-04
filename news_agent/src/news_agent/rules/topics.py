@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+TOPIC_FRAME = "T-3.1"
+
+TOPICS: list[dict[str, object]] = [
+    {"id": "T-3.2", "title": "Ход боевых действий", "keywords": ["фронт", "наступлен", "оборон", "вклинен", "frontline", "offensive", "battlefield"]},
+    {"id": "T-3.3", "title": "Удары по территории Украины и России", "keywords": ["удар", "энергет", "дрон", "ракет", "infrastructure", "strike", "енергет"]},
+    {"id": "T-3.4", "title": "Военная помощь Украине", "keywords": ["военн помощ", "пво", "air defence", "air defense", "arms", "weapons", "рамштайн", "поставк"]},
+    {"id": "T-3.5", "title": "Механизмы финансирования военной помощи", "keywords": ["purl", "датск", "снарядн", "czech ammunition"]},
+    {"id": "T-3.6", "title": "Подготовка военнослужащих ВСУ", "keywords": ["eumam", "обучен", "training mission", "підготовк"]},
+    {"id": "T-3.7", "title": "Оборонно-промышленное сотрудничество", "keywords": ["опк", "joint production", "виробництв боєприпас"]},
+    {"id": "T-3.8", "title": "Людские ресурсы и участие третьих сторон", "keywords": ["мобилизац", "наёмник", "north korea", "кндр"]},
+    {"id": "T-3.9", "title": "Мирный процесс и переговоры", "keywords": ["переговор", "peace", "ceasefire framework", "мирн", "diplomat"]},
+    {"id": "T-3.10", "title": "Прекращение огня", "keywords": ["ceasefire", "перемир", "прекращен огн", "режиме тишины"]},
+    {"id": "T-3.11", "title": "Гарантии безопасности для Украины", "keywords": ["гарант", "security guarantee", "coalition of the willing", "coalition des volontaires", "коалиц"]},
+    {"id": "T-3.12", "title": "Территориальный вопрос", "keywords": ["крым", "crimea", "territor", "запорожск аэс"]},
+    {"id": "T-3.13", "title": "Гуманитарные вопросы конфликта", "keywords": ["гуманитар", "пленн", "prisoner", "humanitarian", "обмен"]},
+    {"id": "T-3.14", "title": "Встречи и контакты лидеров", "keywords": ["spoke with", "телефон", "summit", "саммит", "поговорил"]},
+    {"id": "T-3.15", "title": "Санкции против России", "keywords": ["санкц", "sanction", "shadow fleet", "флот", "flotte fantôme", "dual-use"]},
+    {"id": "T-3.16", "title": "Замороженные российские активы", "keywords": ["frozen", "заморож", "asset", "актив", "euroclear"]},
+    {"id": "T-3.17", "title": "Финансовая и макроэкономическая помощь Украине", "keywords": ["ukraine facility", "бюджетн поддерж", "мвф", "imf"]},
+    {"id": "T-3.18", "title": "Восстановление Украины", "keywords": ["восстановлен", "reconstruction", "відбудов"]},
+    {"id": "T-3.19", "title": "Торговые отношения с Украиной", "keywords": ["агропродукц", "фермер", "trade preference"]},
+    {"id": "T-3.20", "title": "Отказ от российских энергоносителей", "keywords": ["repowereu", "российск газ", "lng", "спг"]},
+    {"id": "T-3.21", "title": "Соглашения о ресурсах", "keywords": ["редкозем", "rare earth", "minerals deal"]},
+    {"id": "T-3.22", "title": "Вступление Украины в ЕС", "keywords": ["enlargement", "вступлен", "єс", "евроинтеграц", "cluster"]},
+    {"id": "T-3.23", "title": "Отношения Украины и НАТО", "keywords": ["nato membership", "членств в нато", "ukraine-nato"]},
+    {"id": "T-3.24", "title": "Молдова в контексте конфликта", "keywords": ["молдов", "moldova", "приднестров"]},
+    {"id": "T-3.25", "title": "Новая архитектура европейской безопасности", "keywords": ["rearm", "readiness 2030", "verteidigung", "оборонн способн", "5%"]},
+    {"id": "T-3.26", "title": "Российская угроза для европейских стран", "keywords": ["eastern flank", "восточн фланг", "deterrence", "сдерживан"]},
+    {"id": "T-3.27", "title": "Гибридные угрозы", "keywords": ["гибрид", "hybrid", "кибератак", "cable", "gps"]},
+    {"id": "T-3.28", "title": "Пограничные инциденты", "keywords": ["airspace", "повітрян", "пространств", "дрон", "drone", "naruszenie", "border"]},
+    {"id": "T-3.29", "title": "Ядерная проблематика", "keywords": ["ядерн", "nuclear"]},
+    {"id": "T-3.30", "title": "Белоруссия в контексте конфликта", "keywords": ["беларус", "belarus", "орешник"]},
+    {"id": "T-3.31", "title": "Политика США по украинскому вопросу", "keywords": ["trump", "трамп", "white house", "transatlantic"]},
+    {"id": "T-3.32", "title": "Позиции Китая, Индии, Турции и Глобального Юга", "keywords": ["china", "india", "türkiye", "global south", "китай", "инди"]},
+    {"id": "T-3.33", "title": "Отношения европейских государств с Россией", "keywords": ["диалог с москв", "высылк дипломат", "dialogue with moscow"]},
+    {"id": "T-3.34", "title": "Продовольственная безопасность", "keywords": ["зерн", "grain", "продовольств"]},
+    {"id": "T-3.35", "title": "Энергетическая безопасность", "keywords": ["energy system", "энергосистем", "електро", "generator", "трансформатор", "енергосистем"]},
+    {"id": "T-3.36", "title": "Безопасность судоходства", "keywords": ["black sea", "чёрн мор", "shipping", "судоход"]},
+    {"id": "T-3.37", "title": "Миграция и беженцы", "keywords": ["бежен", "refugee", "временн защит"]},
+    {"id": "T-3.38", "title": "Влияние конфликта на мировую экономику", "keywords": ["inflation", "инфляц", "supply chain"]},
+    {"id": "T-3.39", "title": "Международное право и ответственность", "keywords": ["icc", "мус", "трибунал", "war crime"]},
+    {"id": "T-3.40", "title": "Украинская проблематика в международных организациях", "keywords": ["security council", "совбез", "осce", "general assembly"]},
+    {"id": "T-3.41", "title": "Информационное противоборство", "keywords": ["дезинформац", "disinformation", "пропаганд"]},
+    {"id": "T-3.42", "title": "Внутренняя политика Украины", "keywords": ["военн положен", "антикоррупц", "вибор в україн"]},
+    {"id": "T-3.43", "title": "Внутриполитическая борьба в Европе вокруг Украины", "keywords": ["не будет посылать оруж", "nebude posielať", "domestic", "общественн мнен"]},
+    {"id": "T-3.44", "title": "Оборонная промышленность Европы", "keywords": ["munition", "munit", "боеприпас", "industrie", "ammunition"]},
+    {"id": "T-3.45", "title": "Недопуск россиян к международным соревнованиям", "keywords": ["olympic", "олимп", "спортсмен"]},
+    {"id": "T-3.46", "title": "Спутниковая связь", "keywords": ["starlink", "starshield", "супутников", "satellite"]},
+]
+
+TOPIC_BY_ID = {str(item["id"]): item for item in TOPICS}
+ALLOWED_TOPIC_IDS = set(TOPIC_BY_ID)
+
+
+def topic_title(topic_id: str) -> str:
+    item = TOPIC_BY_ID.get(topic_id)
+    if not item:
+        return topic_id
+    return str(item["title"])
+
+
+def sanitize_topics(topics: list[str] | None) -> list[str]:
+    """Drop the monitoring frame T-3.1 and any id outside T-3.2–T-3.46."""
+    cleaned: list[str] = []
+    for topic in topics or []:
+        token = topic.strip()
+        if token in ("T-3.1", "О-3.1"):
+            continue
+        if token in ALLOWED_TOPIC_IDS and token not in cleaned:
+            cleaned.append(token)
+    return cleaned
+
+
+def classify_topics(text: str, hinted: list[str] | None = None) -> list[str]:
+    hinted_clean = sanitize_topics(hinted)
+    if hinted_clean:
+        return hinted_clean
+    haystack = (text or "").lower()
+    scored: list[tuple[int, str]] = []
+    for topic in TOPICS:
+        hits = 0
+        for keyword in topic["keywords"]:  # type: ignore[union-attr]
+            if str(keyword) in haystack:
+                hits += 1
+        if hits:
+            scored.append((hits, str(topic["id"])))
+    scored.sort(key=lambda pair: (-pair[0], pair[1]))
+    return [topic_id for _, topic_id in scored]
+
+
+def split_main_and_tags(topics: list[str]) -> tuple[str, list[str]]:
+    cleaned = sanitize_topics(topics)
+    if not cleaned:
+        return "", []
+    return cleaned[0], cleaned[1:]

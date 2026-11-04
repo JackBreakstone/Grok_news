@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme {
+  --color-night: #2b323a;
+  --color-card: #f3f5f8;
+  --color-sheet: #ffffff;
+  --color-ink: #1a1f27;
+  --color-muted: #8b93a1;
+  --color-line: #e3e7ee;
+  --color-accent: #2f86ea;
+  --color-on-accent: #f7fbff;
+  --color-ok: #1e8a45;
+  --font-sans: "Source Sans 3", "Segoe UI", sans-serif;
+  --radius-card: 1.6rem;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  html,
+  body {
+    background: var(--color-night);
+    color: var(--color-ink);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+
+  input,
+  select {
+    font: inherit;
+  }
+}
+
+.launch-btn {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-accent) 58%, white) 0%,
+    var(--color-accent) 100%
+  );
+  color: var(--color-on-accent);
+  box-shadow: 0 8px 16px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+.launch-btn:disabled {
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+.status-led {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 28%, transparent);
+}
+
+.panel-shadow {
+  box-shadow: 0 22px 48px rgb(0 0 0 / 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

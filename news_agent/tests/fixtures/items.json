@@ -1,0 +1,1211 @@
+[
+  {
+    "item_id": "vdl",
+    "source_name": "Европейская комиссия — Press corner",
+    "source_url": "https://ec.europa.eu/commission/presscorner/home/en",
+    "url": "https://ec.europa.eu/commission/presscorner/detail/en/statement_26_1103",
+    "title": "Von der Leyen",
+    "text": "Statement by President von der Leyen. Europe will keep Ukraine's defence supplied, and we will not allow frozen Russian assets to sit idle while cities are under fire.",
+    "published_at": "2026-11-03T18:06:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Europe will keep Ukraine's defence supplied, and we will not allow frozen Russian assets to sit idle while cities are under fire.",
+      "translation_ru": "Европа продолжит снабжать оборону Украины, и мы не позволим, чтобы замороженные российские активы лежали без движения, пока города находятся под огнём.",
+      "person_name": "Урсула фон дер Ляйен",
+      "material_hint": "A",
+      "hierarchy_hint": "transcript",
+      "statement_at": "2026-11-03T17:05:00+01:00",
+      "topics": [
+        "T-3.16",
+        "T-3.4"
+      ],
+      "headline": "Замороженные активы и снабжение обороны",
+      "description": "Фон дер Ляйен обещает не оставлять оборону Украины без поставок и не держать замороженные российские активы без движения.",
+      "event_key": "eu-fac-2026-11-03",
+      "event_title": "Заседание Совета ЕС по иностранным делам",
+      "event_type": "пресс-конференция",
+      "event_place": "Брюссель",
+      "event_occasion": "Совет ЕС по иностранным делам",
+      "event_description": "Руководство ЕС прокомментировало помощь Украине, санкции и замороженные активы."
+    }
+  },
+  {
+    "item_id": "vdl-politico",
+    "source_name": "Politico Europe — последние новости",
+    "source_url": "https://www.politico.eu/latest/",
+    "url": "https://www.politico.eu/article/von-der-leyen-assets-26-1103",
+    "title": "Politico note",
+    "text": "In Brussels she said: Europe will keep Ukraine supplied and use frozen Russian assets.",
+    "published_at": "2026-11-03T19:10:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Europe will keep Ukraine supplied and use frozen Russian assets.",
+      "translation_ru": "Европа продолжит снабжать Украину и задействует замороженные российские активы.",
+      "person_name": "Урсула фон дер Ляйен",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-03T17:05:00+01:00",
+      "topics": [
+        "T-3.16"
+      ],
+      "headline": "Версия Politico",
+      "description": "Politico приводит укороченную версию того же выступления.",
+      "ref_note": "краткая версия того же выступления",
+      "event_key": "eu-fac-2026-11-03",
+      "event_title": "Заседание Совета ЕС по иностранным делам",
+      "event_type": "пресс-конференция",
+      "event_place": "Брюссель",
+      "event_occasion": "Совет ЕС по иностранным делам",
+      "event_description": "Руководство ЕС прокомментировало помощь Украине, санкции и замороженные активы."
+    }
+  },
+  {
+    "item_id": "kallas",
+    "source_name": "Кая Каллас",
+    "source_url": "https://x.com/kajakallas",
+    "url": "https://x.com/kajakallas/status/2611031822",
+    "title": "Kallas",
+    "text": "The next sanctions package must close the remaining gaps in the shadow fleet and in dual-use goods.",
+    "published_at": "2026-11-03T18:22:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "The next sanctions package must close the remaining gaps in the shadow fleet and in dual-use goods.",
+      "translation_ru": "Следующий пакет санкций должен закрыть оставшиеся лазейки по теневому флоту и товарам двойного назначения.",
+      "person_name": "Кая Каллас",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-03T18:22:00+03:00",
+      "topics": [
+        "T-3.15"
+      ],
+      "headline": "Дыры в санкциях по теневому флоту",
+      "description": "Каллас требует закрыть оставшиеся лазейки санкций по теневому флоту и товарам двойного назначения.",
+      "event_key": "eu-fac-2026-11-03",
+      "event_title": "Заседание Совета ЕС по иностранным делам",
+      "event_type": "пресс-конференция",
+      "event_place": "Брюссель",
+      "event_occasion": "Совет ЕС по иностранным делам",
+      "event_description": "Руководство ЕС прокомментировало помощь Украине, санкции и замороженные активы."
+    }
+  },
+  {
+    "item_id": "costa",
+    "source_name": "Антониу Кошта",
+    "source_url": "https://x.com/eucopresident",
+    "url": "https://x.com/eucopresident/status/2611031841",
+    "title": "Costa",
+    "text": "I spoke with partners today about keeping the diplomatic channel open without slowing military support.",
+    "published_at": "2026-11-03T18:41:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "I spoke with partners today about keeping the diplomatic channel open without slowing military support.",
+      "translation_ru": "Я сегодня говорил с партнёрами о том, чтобы дипломатический канал оставался открытым и при этом не замедлял военную поддержку.",
+      "person_name": "Антониу Кошта",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-03T18:41:00+03:00",
+      "topics": [
+        "T-3.14",
+        "T-3.4"
+      ],
+      "headline": "Дипломатический канал без паузы в помощи",
+      "description": "Кошта говорит о дипломатическом канале, который не должен тормозить военную поддержку.",
+      "event_key": "eu-fac-2026-11-03",
+      "event_title": "Заседание Совета ЕС по иностранным делам",
+      "event_type": "пресс-конференция",
+      "event_place": "Брюссель",
+      "event_occasion": "Совет ЕС по иностранным делам",
+      "event_description": "Руководство ЕС прокомментировало помощь Украине, санкции и замороженные активы."
+    }
+  },
+  {
+    "item_id": "zel-tg",
+    "source_name": "Владимир Зеленский",
+    "source_url": "https://t.me/s/V_Zelenskiy_official",
+    "url": "https://t.me/V_Zelenskiy_official/9001",
+    "title": "Зеленський",
+    "text": "Сьогодні знову були удари по енергетиці. Потрібні додаткові системи ППО і швидкі рішення союзників.",
+    "published_at": "2026-11-03T21:12:00+03:00",
+    "analysis": {
+      "language": "uk",
+      "quote": "Сьогодні знову були удари по енергетиці. Потрібні додаткові системи ППО і швидкі рішення союзників.",
+      "translation_ru": "Сегодня снова были удары по энергетике. Нужны дополнительные системы ПВО и быстрые решения союзников.",
+      "person_name": "Владимир Зеленский",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-03T21:10:00+03:00",
+      "topics": [
+        "T-3.3",
+        "T-3.4"
+      ],
+      "event_key": "zelensky-energy-2026-11-03",
+      "event_title": "Вечернее заявление об ударах по энергетике",
+      "event_type": "видеообращение",
+      "event_place": "Киев",
+      "event_occasion": "удары по энергетике",
+      "event_description": "Зеленский сообщил об очередных ударах по энергетике и попросил системы ПВО.",
+      "headline": "Удары по энергетике",
+      "description": "Зеленский сообщает об ударах по энергетике и просит ускорить решения по ПВО."
+    }
+  },
+  {
+    "item_id": "zel-official",
+    "source_name": "Президент Украины — все новости (RSS)",
+    "source_url": "https://www.president.gov.ua/rss/news/all.rss",
+    "url": "https://www.president.gov.ua/news/energy-strike-261103",
+    "title": "Звернення",
+    "text": "Сьогодні знову були удари по енергетиці. Потрібні додаткові системи ППО і швидкі рішення союзників. Ми фіксуємо пошкодження об'єктів критичної інфраструктури в кількох областях.",
+    "published_at": "2026-11-03T22:10:00+03:00",
+    "analysis": {
+      "language": "uk",
+      "quote": "Сьогодні знову були удари по енергетиці. Потрібні додаткові системи ППО і швидкі рішення союзників. Ми фіксуємо пошкодження об'єктів критичної інфраструктури в кількох областях.",
+      "translation_ru": "Сегодня снова были удары по энергетике. Нужны дополнительные системы ПВО и быстрые решения союзников. Мы фиксируем повреждения объектов критической инфраструктуры в нескольких областях.",
+      "person_name": "Владимир Зеленский",
+      "material_hint": "A",
+      "hierarchy_hint": "transcript",
+      "statement_at": "2026-11-03T22:05:00+03:00",
+      "topics": [
+        "T-3.3",
+        "T-3.4"
+      ],
+      "event_key": "zelensky-energy-2026-11-03",
+      "event_title": "Вечернее заявление об ударах по энергетике",
+      "event_type": "видеообращение",
+      "event_place": "Киев",
+      "event_occasion": "удары по энергетике",
+      "event_description": "Зеленский сообщил об очередных ударах по энергетике и попросил системы ПВО.",
+      "headline": "Удары по энергетике",
+      "description": "Зеленский сообщает об ударах по энергетике и просит ускорить решения по ПВО."
+    }
+  },
+  {
+    "item_id": "zel-peace",
+    "source_name": "Владимир Зеленский",
+    "source_url": "https://x.com/ZelenskyyUa",
+    "url": "https://x.com/ZelenskyyUa/status/2611040915",
+    "title": "Ceasefire",
+    "text": "A real ceasefire has to be verifiable. Paper promises will not protect a single city.",
+    "published_at": "2026-11-04T09:16:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "A real ceasefire has to be verifiable. Paper promises will not protect a single city.",
+      "translation_ru": "Настоящее прекращение огня должно быть проверяемым. Бумажные обещания не защитят ни один город.",
+      "person_name": "Владимир Зеленский",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-04T09:15:00+03:00",
+      "topics": [
+        "T-3.10",
+        "T-3.9"
+      ],
+      "event_key": "zelensky-ceasefire-2026-11-04",
+      "event_title": "Утренний пост о прекращении огня",
+      "event_type": "пост",
+      "event_place": "Киев",
+      "event_occasion": "обсуждение перемирия",
+      "event_description": "Отдельное высказывание о том, каким должно быть прекращение огня.",
+      "headline": "Проверяемое прекращение огня",
+      "description": "Зеленский говорит, что прекращение огня должно быть проверяемым, а не бумажным."
+    }
+  },
+  {
+    "item_id": "rutte",
+    "source_name": "Марк Рютте",
+    "source_url": "https://x.com/SecGenNATO",
+    "url": "https://x.com/SecGenNATO/status/2611031900",
+    "title": "Rutte",
+    "text": "Deterrence on the eastern flank is not an abstraction. Allies need air defence, ammunition and the will to use them.",
+    "published_at": "2026-11-03T19:01:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Deterrence on the eastern flank is not an abstraction. Allies need air defence, ammunition and the will to use them.",
+      "translation_ru": "Сдерживание на восточном фланге — не абстракция. Союзникам нужны ПВО, боеприпасы и воля их применять.",
+      "person_name": "Марк Рютте",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-03T19:00:00+03:00",
+      "topics": [
+        "T-3.26",
+        "T-3.44"
+      ],
+      "event_key": "rutte-flank-2026-11-03",
+      "event_title": "Заявление о восточном фланге",
+      "event_type": "пост",
+      "event_place": "Брюссель",
+      "event_occasion": "оборона восточного фланга",
+      "event_description": "Рютте говорит о сдерживании на восточном фланге НАТО.",
+      "headline": "Сдерживание на восточном фланге",
+      "description": "Рютте называет сдерживание на восточном фланге практической задачей ПВО и боеприпасов."
+    }
+  },
+  {
+    "item_id": "merz",
+    "source_name": "Федеральный канцлер Фридрих Мерц",
+    "source_url": "https://x.com/bundeskanzler",
+    "url": "https://x.com/bundeskanzler/status/2611031930",
+    "title": "Merz",
+    "text": "Wir werden die europäische Verteidigungsfähigkeit schneller ausbauen, weil die Bedrohung nicht wartet.",
+    "published_at": "2026-11-03T19:31:00+03:00",
+    "analysis": {
+      "language": "de",
+      "quote": "Wir werden die europäische Verteidigungsfähigkeit schneller ausbauen, weil die Bedrohung nicht wartet.",
+      "translation_ru": "Мы быстрее нарастим европейскую обороноспособность, потому что угроза не будет ждать.",
+      "person_name": "Фридрих Мерц",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-03T19:30:00+03:00",
+      "topics": [
+        "T-3.25"
+      ],
+      "event_key": "merz-rearm-2026-11-03",
+      "event_title": "Заявление о европейской обороноспособности",
+      "event_type": "пост",
+      "event_place": "Берлин",
+      "event_occasion": "наращивание обороны",
+      "event_description": "Мерц говорит об ускорении европейской обороноспособности.",
+      "headline": "Европейская обороноспособность",
+      "description": "Мерц говорит, что европейскую обороноспособность придётся наращивать быстрее."
+    }
+  },
+  {
+    "item_id": "macron",
+    "source_name": "Эмманюэль Макрон",
+    "source_url": "https://x.com/EmmanuelMacron",
+    "url": "https://x.com/EmmanuelMacron/status/2611032000",
+    "title": "Macron",
+    "text": "La coalition des volontaires doit préparer des garanties de sécurité concrètes, et non un simple communiqué.",
+    "published_at": "2026-11-03T20:01:00+03:00",
+    "analysis": {
+      "language": "fr",
+      "quote": "La coalition des volontaires doit préparer des garanties de sécurité concrètes, et non un simple communiqué.",
+      "translation_ru": "Коалиция желающих должна готовить конкретные гарантии безопасности, а не просто коммюнике.",
+      "person_name": "Эмманюэль Макрон",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-03T20:00:00+03:00",
+      "topics": [
+        "T-3.11"
+      ],
+      "event_key": "macron-guarantees-2026-11-03",
+      "event_title": "Гарантии безопасности",
+      "event_type": "пост",
+      "event_place": "Париж",
+      "event_occasion": "коалиция желающих",
+      "event_description": "Макрон требует конкретных гарантий безопасности для Украины.",
+      "headline": "Конкретные гарантии безопасности",
+      "description": "Макрон говорит, что коалиция желающих должна готовить конкретные гарантии, а не коммюнике."
+    }
+  },
+  {
+    "item_id": "tusk-reuters",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/europe/tusk-drones-261103",
+    "title": "Tusk",
+    "text": "Donald Tusk said: Today's drone incursion into our airspace will not be shrugged off.",
+    "published_at": "2026-11-03T20:22:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Today's drone incursion into our airspace will not be shrugged off.",
+      "translation_ru": "Сегодняшнее вторжение дронов в наше воздушное пространство не будет оставлено без внимания.",
+      "person_name": "Дональд Туск",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-03T20:20:00+03:00",
+      "topics": [
+        "T-3.28"
+      ],
+      "event_key": "tusk-drones-2026-11-03",
+      "event_title": "Инцидент с дронами над Польшей",
+      "event_type": "заявление",
+      "event_place": "Варшава",
+      "event_occasion": "нарушение воздушного пространства",
+      "event_description": "Туск отреагировал на пролёт дронов.",
+      "headline": "Дроны над Польшей",
+      "description": "Туск заявляет, что пролёт дронов через воздушное пространство не оставят без внимания."
+    }
+  },
+  {
+    "item_id": "tusk-bbc",
+    "source_name": "BBC News — война в Украине",
+    "source_url": "https://www.bbc.com/news/war-in-ukraine",
+    "url": "https://www.bbc.com/news/articles/tusk-drones-261103",
+    "title": "Tusk BBC",
+    "text": "The Polish prime minister said: Today's drone incursion into our airspace will not be shrugged off.",
+    "published_at": "2026-11-03T20:45:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Today's drone incursion into our airspace will not be shrugged off.",
+      "translation_ru": "Сегодняшнее вторжение дронов в наше воздушное пространство не будет оставлено без внимания.",
+      "person_name": "Дональд Туск",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-03T20:20:00+03:00",
+      "topics": [
+        "T-3.28"
+      ],
+      "event_key": "tusk-drones-2026-11-03",
+      "event_title": "Инцидент с дронами над Польшей",
+      "event_type": "заявление",
+      "event_place": "Варшава",
+      "event_occasion": "нарушение воздушного пространства",
+      "event_description": "Туск отреагировал на пролёт дронов.",
+      "headline": "Дроны над Польшей",
+      "description": "Туск заявляет, что пролёт дронов через воздушное пространство не оставят без внимания.",
+      "ref_note": "подтверждение прямой речи"
+    }
+  },
+  {
+    "item_id": "fico",
+    "source_name": "Правительство Словакии",
+    "source_url": "https://www.vlada.gov.sk/",
+    "url": "https://www.vlada.gov.sk/tlacove-spravy/fico-261103",
+    "title": "Fico",
+    "text": "Slovensko nebude posielať zbrane na Ukrajinu, ale humanitárnu pomoc neodmietame.",
+    "published_at": "2026-11-03T20:51:00+03:00",
+    "analysis": {
+      "language": "sk",
+      "quote": "Slovensko nebude posielať zbrane na Ukrajinu, ale humanitárnu pomoc neodmietame.",
+      "translation_ru": "Словакия не будет посылать оружие на Украину, но гуманитарную помощь мы не отвергаем.",
+      "person_name": "Роберт Фицо",
+      "material_hint": "A",
+      "hierarchy_hint": "transcript",
+      "statement_at": "2026-11-03T20:50:00+03:00",
+      "topics": [
+        "T-3.43",
+        "T-3.4"
+      ],
+      "event_key": "fico-arms-2026-11-03",
+      "event_title": "Позиция по поставкам оружия",
+      "event_type": "заявление",
+      "event_place": "Братислава",
+      "event_occasion": "правительственный брифинг",
+      "event_description": "Фицо повторяет отказ посылать оружие и отделяет от него гуманитарную помощь.",
+      "headline": "Отказ посылать оружие",
+      "description": "Фицо говорит, что Словакия не будет посылать оружие, но гуманитарную помощь не отвергает."
+    }
+  },
+  {
+    "item_id": "fedorov",
+    "source_name": "Михаил Федоров",
+    "source_url": "https://t.me/s/zedigital",
+    "url": "https://t.me/zedigital/700",
+    "title": "Fedorov",
+    "text": "Без стійкого супутникового зв'язку підрозділи втрачають керування дронами в найгарячіші хвилини.",
+    "published_at": "2026-11-03T21:41:00+03:00",
+    "analysis": {
+      "language": "uk",
+      "quote": "Без стійкого супутникового зв'язку підрозділи втрачають керування дронами в найгарячіші хвилини.",
+      "translation_ru": "Без устойчивой спутниковой связи подразделения теряют управление дронами в самые горячие минуты.",
+      "person_name": "Михаил Федоров",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-03T21:40:00+03:00",
+      "topics": [
+        "T-3.46"
+      ],
+      "event_key": "fedorov-satcom-2026-11-03",
+      "event_title": "Спутниковая связь на фронте",
+      "event_type": "пост",
+      "event_place": "Киев",
+      "event_occasion": "сбои связи",
+      "event_description": "Федоров связывает управление дронами с устойчивостью спутниковой связи.",
+      "headline": "Спутниковая связь и дроны",
+      "description": "Федоров говорит, что без устойчивой спутниковой связи подразделения теряют управление дронами."
+    }
+  },
+  {
+    "item_id": "zal-guardian",
+    "source_name": "The Guardian — Украина",
+    "source_url": "https://www.theguardian.com/world/ukraine",
+    "url": "https://www.theguardian.com/world/2026/nov/04/zaluzhnyi-interview",
+    "title": "Zaluzhnyi",
+    "text": "In an interview he said: Europe still underestimates how long this war of attrition can last if ammunition production does not change.",
+    "published_at": "2026-11-04T11:05:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Europe still underestimates how long this war of attrition can last if ammunition production does not change.",
+      "translation_ru": "Европа всё ещё недооценивает, как долго может продлиться эта война на истощение, если производство боеприпасов не изменится.",
+      "person_name": "Валерий Залужный",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T11:00:00+03:00",
+      "topics": [
+        "T-3.2",
+        "T-3.44"
+      ],
+      "event_key": "zaluzhnyi-interview-2026-11-04",
+      "event_title": "Интервью о войне на истощение",
+      "event_type": "интервью",
+      "event_place": "Лондон",
+      "event_occasion": "интервью The Guardian",
+      "event_description": "Залужный говорит о длительности войны на истощение и производстве боеприпасов.",
+      "headline": "Война на истощение",
+      "description": "Залужный говорит, что Европа недооценивает, насколько затяжной может быть война на истощение."
+    }
+  },
+  {
+    "item_id": "zal-bbc",
+    "source_name": "BBC News — война в Украине",
+    "source_url": "https://www.bbc.com/news/war-in-ukraine",
+    "url": "https://www.bbc.com/news/articles/zaluzhnyi-261104",
+    "title": "Zaluzhnyi BBC",
+    "text": "Valerii Zaluzhnyi said: Europe still underestimates how long this war of attrition can last if ammunition production does not change.",
+    "published_at": "2026-11-04T11:30:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Europe still underestimates how long this war of attrition can last if ammunition production does not change.",
+      "translation_ru": "Европа всё ещё недооценивает, как долго может продлиться эта война на истощение, если производство боеприпасов не изменится.",
+      "person_name": "Валерий Залужный",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T11:00:00+03:00",
+      "topics": [
+        "T-3.2"
+      ],
+      "event_key": "zaluzhnyi-interview-2026-11-04",
+      "event_title": "Интервью о войне на истощение",
+      "event_type": "интервью",
+      "event_place": "Лондон",
+      "event_occasion": "интервью The Guardian",
+      "event_description": "Залужный говорит о длительности войны на истощение и производстве боеприпасов.",
+      "headline": "Война на истощение",
+      "description": "Залужный говорит, что Европа недооценивает, насколько затяжной может быть война на истощение.",
+      "ref_note": "второе независимое СМИ"
+    }
+  },
+  {
+    "item_id": "fr-mfa",
+    "source_name": "МИД Франции — официальные заявления и интервью",
+    "source_url": "https://www.diplomatie.gouv.fr/fr/presse/espace-presse/declarations-officielles-et-interventions",
+    "url": "https://www.diplomatie.gouv.fr/fr/presse/statement-261104",
+    "title": "Communiqué",
+    "text": "La France condamne les frappes contre les infrastructures civiles et appelle à renforcer les sanctions visant la flotte fantôme.",
+    "published_at": "2026-11-04T12:01:00+03:00",
+    "analysis": {
+      "language": "fr",
+      "quote": "La France condamne les frappes contre les infrastructures civiles et appelle à renforcer les sanctions visant la flotte fantôme.",
+      "translation_ru": "Франция осуждает удары по гражданской инфраструктуре и призывает усилить санкции против теневого флота.",
+      "organ_name": "МИД Франции",
+      "material_hint": "B",
+      "hierarchy_hint": "organ",
+      "statement_at": "2026-11-04T12:00:00+03:00",
+      "topics": [
+        "T-3.15",
+        "T-3.3"
+      ],
+      "event_key": "fr-mfa-261104",
+      "event_title": "Коммюнике МИД Франции",
+      "event_type": "коммюнике",
+      "event_place": "Париж",
+      "event_occasion": "удары по инфраструктуре",
+      "event_description": "МИД Франции опубликовал коммюнике об ударах и санкциях.",
+      "headline": "Коммюнике об ударах и теневом флоте",
+      "description": "МИД Франции осуждает удары по гражданской инфраструктуре и зовёт усиливать санкции против теневого флота."
+    }
+  },
+  {
+    "item_id": "stubb-reuters",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/europe/stubb-guarantees-261104",
+    "title": "Stubb",
+    "text": "Finnish President Alexander Stubb signalled that security guarantees for Ukraine should be discussed with allies before any ceasefire proposal is fixed.",
+    "published_at": "2026-11-04T12:22:00+03:00",
+    "analysis": {
+      "language": "en",
+      "paraphrase": "Finnish President Alexander Stubb signalled that security guarantees for Ukraine should be discussed with allies before any ceasefire proposal is fixed.",
+      "paraphrase_ru": "Президент Финляндии Александр Стубб дал понять, что гарантии безопасности для Украины следует обсудить с союзниками до того, как будет зафиксировано предложение о прекращении огня.",
+      "person_name": "Александр Стубб",
+      "material_hint": "C",
+      "hierarchy_hint": "paraphrase",
+      "statement_at": "2026-11-04T12:20:00+03:00",
+      "topics": [
+        "T-3.11"
+      ],
+      "event_key": "stubb-guarantees-2026-11-04",
+      "event_title": "Пересказ позиции о гарантиях",
+      "event_type": "пересказ",
+      "event_place": "Брюссель",
+      "event_occasion": "кулуары встречи",
+      "event_description": "СМИ пересказывают позицию Стубба о гарантиях безопасности. Прямой речи в ленте нет.",
+      "headline": "Гарантии до фиксации перемирия",
+      "description": "Стубб, по пересказу агентств, считает, что гарантии безопасности нужно обсудить с союзниками до фиксации перемирия."
+    }
+  },
+  {
+    "item_id": "stubb-bbc",
+    "source_name": "BBC News — война в Украине",
+    "source_url": "https://www.bbc.com/news/war-in-ukraine",
+    "url": "https://www.bbc.com/news/articles/stubb-261104",
+    "title": "Stubb BBC",
+    "text": "Reporting from Brussels. Finnish President Alexander Stubb signalled that security guarantees for Ukraine should be discussed with allies before any ceasefire proposal is fixed.",
+    "published_at": "2026-11-04T12:36:00+03:00",
+    "analysis": {
+      "language": "en",
+      "paraphrase": "Finnish President Alexander Stubb signalled that security guarantees for Ukraine should be discussed with allies before any ceasefire proposal is fixed.",
+      "paraphrase_ru": "Президент Финляндии Александр Стубб дал понять, что гарантии безопасности для Украины следует обсудить с союзниками до того, как будет зафиксировано предложение о прекращении огня.",
+      "person_name": "Александр Стубб",
+      "material_hint": "C",
+      "hierarchy_hint": "paraphrase",
+      "statement_at": "2026-11-04T12:20:00+03:00",
+      "topics": [
+        "T-3.11"
+      ],
+      "event_key": "stubb-guarantees-2026-11-04",
+      "event_title": "Пересказ позиции о гарантиях",
+      "event_type": "пересказ",
+      "event_place": "Брюссель",
+      "event_occasion": "кулуары встречи",
+      "event_description": "СМИ пересказывают позицию Стубба о гарантиях безопасности. Прямой речи в ленте нет.",
+      "headline": "Гарантии до фиксации перемирия",
+      "description": "Стубб, по пересказу агентств, считает, что гарантии безопасности нужно обсудить с союзниками до фиксации перемирия.",
+      "ref_note": "второй источник пересказа"
+    }
+  },
+  {
+    "item_id": "sybiha",
+    "source_name": "Андрей Сибига",
+    "source_url": "https://x.com/andrii_sybiha",
+    "url": "https://x.com/andrii_sybiha/status/2611041250",
+    "title": "Sybiha",
+    "text": "The humanitarian corridor is not a bargaining chip. Prisoner exchanges have to continue on schedule.",
+    "published_at": "2026-11-04T12:51:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "The humanitarian corridor is not a bargaining chip. Prisoner exchanges have to continue on schedule.",
+      "translation_ru": "Гуманитарный коридор — не разменная монета. Обмены пленными должны идти по графику.",
+      "person_name": "Андрей Сибига",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-04T12:50:00+03:00",
+      "topics": [
+        "T-3.13"
+      ],
+      "event_key": "sybiha-prisoners-2026-11-04",
+      "event_title": "Гуманитарный коридор и обмены",
+      "event_type": "пост",
+      "event_place": "Киев",
+      "event_occasion": "обмены пленными",
+      "event_description": "Сибига говорит о гуманитарном коридоре и графике обменов.",
+      "headline": "Обмены не разменная монета",
+      "description": "Сибига говорит, что гуманитарный коридор не разменная монета, а обмены должны идти по графику."
+    }
+  },
+  {
+    "item_id": "liecht",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/europe/liechtenstein-261104",
+    "title": "Liechtenstein",
+    "text": "Sabine Müller said: Liechtenstein will keep coordinating humanitarian aid for Ukraine with its European partners.",
+    "published_at": "2026-11-04T13:06:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Liechtenstein will keep coordinating humanitarian aid for Ukraine with its European partners.",
+      "translation_ru": "Лихтенштейн продолжит согласовывать гуманитарную помощь Украине со своими европейскими партнёрами.",
+      "person_name": "Сабина Мюллер",
+      "position_at_time": "Министр иностранных дел",
+      "country": "Лихтенштейн",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T13:05:00+03:00",
+      "topics": [
+        "T-3.13"
+      ],
+      "event_key": "liechtenstein-aid-2026-11-04",
+      "event_title": "Гуманитарная помощь Лихтенштейна",
+      "event_type": "заявление",
+      "event_place": "Вадуц",
+      "event_occasion": "координация помощи",
+      "event_description": "Новый министр, которого ещё нет в справочнике, говорит о гуманитарной помощи.",
+      "headline": "Гуманитарная помощь Лихтенштейна",
+      "description": "Мюллер говорит, что Лихтенштейн продолжит согласовывать гуманитарную помощь Украине с европейскими партнёрами."
+    }
+  },
+  {
+    "item_id": "pistorius",
+    "source_name": "Министерство обороны — актуальное",
+    "source_url": "https://www.bmvg.de/de/aktuelles",
+    "url": "https://www.bmvg.de/de/aktuelles/munition-261104",
+    "title": "Pistorius",
+    "text": "Die Industrie muss Munition nicht in Ankündigungen produzieren, sondern in lieferbaren Mengen.",
+    "published_at": "2026-11-04T13:21:00+03:00",
+    "analysis": {
+      "language": "de",
+      "quote": "Die Industrie muss Munition nicht in Ankündigungen produzieren, sondern in lieferbaren Mengen.",
+      "translation_ru": "Промышленность должна производить боеприпасы не в анонсах, а в объёмах, которые можно поставить.",
+      "person_name": "Борис Писториус",
+      "material_hint": "A",
+      "hierarchy_hint": "transcript",
+      "statement_at": "2026-11-04T13:20:00+03:00",
+      "topics": [
+        "T-3.44"
+      ],
+      "event_key": "pistorius-ammo-2026-11-04",
+      "event_title": "Производство боеприпасов",
+      "event_type": "выступление",
+      "event_place": "Берлин",
+      "event_occasion": "оборонная промышленность",
+      "event_description": "Писториус требует от промышленности поставленных, а не анонсированных объёмов.",
+      "headline": "Боеприпасы не в анонсах",
+      "description": "Писториус говорит, что промышленность должна давать боеприпасы в поставленных объёмах, а не в анонсах."
+    }
+  },
+  {
+    "item_id": "syrskyi",
+    "source_name": "Генеральный штаб ВСУ",
+    "source_url": "https://t.me/s/GeneralStaffZSU",
+    "url": "https://t.me/GeneralStaffZSU/5001",
+    "title": "Syrskyi",
+    "text": "На фронті тримаємо оборону на ключових напрямках і не даємо противнику розширити вклинення.",
+    "published_at": "2026-11-04T13:41:00+03:00",
+    "analysis": {
+      "language": "uk",
+      "quote": "На фронті тримаємо оборону на ключових напрямках і не даємо противнику розширити вклинення.",
+      "translation_ru": "На фронте держим оборону на ключевых направлениях и не даём противнику расширить вклинение.",
+      "person_name": "Александр Сырский",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-04T13:40:00+03:00",
+      "topics": [
+        "T-3.2"
+      ],
+      "event_key": "syrskyi-front-2026-11-04",
+      "event_title": "Сводка по фронту",
+      "event_type": "сводка",
+      "event_place": "Украина",
+      "event_occasion": "оперативная обстановка",
+      "event_description": "Сырский описывает удержание обороны на ключевых направлениях.",
+      "headline": "Оборона на ключевых направлениях",
+      "description": "Сырский говорит, что оборона на ключевых направлениях держится и вклинение не расширяется."
+    }
+  },
+  {
+    "item_id": "koretsky",
+    "source_name": "Сергей Корецкий",
+    "source_url": "https://t.me/s/Koretskyi_official",
+    "url": "https://t.me/Koretskyi_official/300",
+    "title": "Корецкий",
+    "text": "Энергетическая система держит удар, но без ремонтных бригад и поставок оборудования восстановление замедлится.",
+    "published_at": "2026-11-04T08:11:00+03:00",
+    "analysis": {
+      "language": "ru",
+      "quote": "Энергетическая система держит удар, но без ремонтных бригад и поставок оборудования восстановление замедлится.",
+      "person_name": "Сергей Корецкий",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-04T08:10:00+03:00",
+      "topics": [
+        "T-3.35"
+      ],
+      "event_key": "koretsky-energy-2026-11-04",
+      "event_title": "Состояние энергосистемы",
+      "event_type": "пост",
+      "event_place": "Киев",
+      "event_occasion": "восстановление энергосистемы",
+      "event_description": "Корецкий говорит о пределах восстановления энергосистемы.",
+      "headline": "Энергосистема держит удар",
+      "description": "Корецкий говорит, что энергосистема держит удар, но без бригад и оборудования восстановление замедлится."
+    }
+  },
+  {
+    "item_id": "brovdi",
+    "source_name": "Роберт Бровди («Мадьяр»)",
+    "source_url": "https://t.me/s/robert_magyar",
+    "url": "https://t.me/robert_magyar/800",
+    "title": "Бровді",
+    "text": "Ударні екіпажі безпілотних систем працюють по логістиці противника в тилу.",
+    "published_at": "2026-11-04T08:31:00+03:00",
+    "analysis": {
+      "language": "uk",
+      "quote": "Ударні екіпажі безпілотних систем працюють по логістиці противника в тилу.",
+      "translation_ru": "Ударные экипажи беспилотных систем работают по логистике противника в тылу.",
+      "person_name": "Роберт Бровди",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-04T08:30:00+03:00",
+      "topics": [
+        "T-3.2"
+      ],
+      "event_key": "brovdi-uav-2026-11-04",
+      "event_title": "Работа беспилотных систем",
+      "event_type": "пост",
+      "event_place": "Украина",
+      "event_occasion": "удары по логистике",
+      "event_description": "Бровди сообщает о работе ударных экипажей по тыловой логистике.",
+      "headline": "Удары по тыловой логистике",
+      "description": "Бровди сообщает, что ударные экипажи беспилотных систем работают по тыловой логистике."
+    }
+  },
+  {
+    "item_id": "melo",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/europe/melo-261104",
+    "title": "Melo",
+    "text": "Nuno Melo discussed air defence schedules with allies in Brussels.",
+    "published_at": "2026-11-04T08:51:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "This sentence was never said.",
+      "translation_ru": "Этого предложения не было.",
+      "person_name": "Нуну Мелу",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T08:50:00+03:00",
+      "topics": [
+        "T-3.4"
+      ],
+      "event_key": "melo-bad-quote-2026-11-04",
+      "event_title": "Встреча по графику ПВО",
+      "event_type": "встреча",
+      "event_place": "Брюссель",
+      "event_occasion": "график поставок",
+      "event_description": "В материале нет подтверждаемой прямой речи, хотя встреча по ПВО упомянута.",
+      "headline": "Цитата не подтверждена",
+      "description": "Сообщение о встрече Мелу по графику ПВО не содержит подтверждаемой прямой речи."
+    }
+  },
+  {
+    "item_id": "shmyhal",
+    "source_name": "Денис Шмыгаль",
+    "source_url": "https://t.me/s/Denys_Smyhal",
+    "url": "https://t.me/Denys_Smyhal/400",
+    "title": "Шмигаль",
+    "text": "Ремонтні роботи на енергооб'єктах тривають цілодобово.",
+    "published_at": "2026-11-04T09:02:00+03:00",
+    "analysis": {
+      "language": "uk",
+      "quote": "Ремонтні роботи на енергооб'єктах тривають цілодобово.",
+      "translation_ru": "Ремонтные работы на энергообъектах идут круглосуточно.",
+      "person_name": "Денис Шмыгаль",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "topics": [
+        "T-3.35"
+      ],
+      "event_key": "shmyhal-repair-2026-11-04",
+      "event_title": "Ремонт энергообъектов",
+      "event_type": "пост",
+      "event_place": "Киев",
+      "event_occasion": "восстановление",
+      "event_description": "Пост о круглосуточном ремонте. Время самого высказывания в источнике не указано.",
+      "headline": "Ремонт энергообъектов",
+      "description": "Шмыгаль пишет, что ремонт энергообъектов идёт круглосуточно. Время высказывания не указано."
+    }
+  },
+  {
+    "item_id": "burnham",
+    "source_name": "Financial Times — мир (RSS)",
+    "source_url": "https://www.ft.com/world?format=rss",
+    "url": "https://www.ft.com/content/uk-air-defence-261104",
+    "title": "FT",
+    "text": "Paywalled interview excerpt. The United Kingdom will keep air-defence deliveries on schedule.",
+    "published_at": "2026-11-04T09:41:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "The United Kingdom will keep air-defence deliveries on schedule.",
+      "translation_ru": "Великобритания сохранит график поставок средств ПВО.",
+      "person_name": "Эндрю Бернэм",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T09:40:00+03:00",
+      "topics": [
+        "T-3.4"
+      ],
+      "full_text_unavailable": true,
+      "event_key": "burnham-paywall-2026-11-04",
+      "event_title": "Интервью о поставках ПВО",
+      "event_type": "интервью",
+      "event_place": "Лондон",
+      "event_occasion": "график поставок",
+      "event_description": "Полный текст интервью закрыт. В обзор попал только открытый фрагмент.",
+      "headline": "График поставок ПВО",
+      "description": "Бернэм говорит, что Великобритания сохранит график поставок средств ПВО. Полный текст закрыт."
+    }
+  },
+  {
+    "item_id": "mitsotakis",
+    "source_name": "Кириакос Мицотакис",
+    "source_url": "https://x.com/kmitsotakis",
+    "url": "https://x.com/kmitsotakis/status/2611041000",
+    "title": "Mitsotakis",
+    "text": "Greece will keep the corridor for Ukrainian grain exports open through our ports.",
+    "published_at": "2026-11-04T10:01:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Greece will keep the corridor for Ukrainian grain exports open through our ports.",
+      "translation_ru": "Греция сохранит коридор для украинского зернового экспорта через наши порты.",
+      "person_name": "Кириакос Мицотакис",
+      "material_hint": "A",
+      "hierarchy_hint": "post",
+      "statement_at": "2026-11-04T10:00:00+03:00",
+      "topics": [
+        "T-3.34"
+      ],
+      "deleted": true,
+      "archive_url": "https://web.archive.org/web/20261104100000/https://x.com/kmitsotakis/status/2611041000",
+      "status_noted_at": "2026-11-04T14:00:00+03:00",
+      "event_key": "mitsotakis-grain-2026-11-04",
+      "event_title": "Зерновой коридор",
+      "event_type": "пост",
+      "event_place": "Афины",
+      "event_occasion": "экспорт зерна",
+      "event_description": "Пост о зерновом коридоре впоследствии удалён. Текст сохранён по фиксации.",
+      "headline": "Зерновой коридор через порты",
+      "description": "Мицотакис пишет, что Греция сохранит коридор для украинского зернового экспорта. Пост затем удалён."
+    }
+  },
+  {
+    "item_id": "sik-1",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/europe/sikorski-thread-1",
+    "title": "Sikorski 1/2",
+    "text": "1/2 Two drones crossed the border area before dawn.",
+    "published_at": "2026-11-04T10:21:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Two drones crossed the border area before dawn.",
+      "translation_ru": "Два дрона пересекли приграничный район перед рассветом.",
+      "person_name": "Радослав Сикорский",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T10:20:00+03:00",
+      "topics": [
+        "T-3.28"
+      ],
+      "thread_index": 1,
+      "thread_total": 2,
+      "event_key": "sikorski-drones-2026-11-04",
+      "event_title": "Серия о дронах на границе",
+      "event_type": "серия заявлений",
+      "event_place": "Варшава",
+      "event_occasion": "приграничный инцидент",
+      "event_description": "Две части одного сообщения Сикорского об одном инциденте с дронами.",
+      "headline": "Дроны перед рассветом",
+      "description": "Сикорский сообщает, что два дрона пересекли приграничный район и были отслежены ПВО."
+    }
+  },
+  {
+    "item_id": "sik-2",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/europe/sikorski-thread-2",
+    "title": "Sikorski 2/2",
+    "text": "2/2 Our air defence tracked both of them.",
+    "published_at": "2026-11-04T10:22:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Our air defence tracked both of them.",
+      "translation_ru": "Наша ПВО отследила оба.",
+      "person_name": "Радослав Сикорский",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T10:22:00+03:00",
+      "topics": [
+        "T-3.28"
+      ],
+      "thread_index": 2,
+      "thread_total": 2,
+      "event_key": "sikorski-drones-2026-11-04",
+      "event_title": "Серия о дронах на границе",
+      "event_type": "серия заявлений",
+      "event_place": "Варшава",
+      "event_occasion": "приграничный инцидент",
+      "event_description": "Две части одного сообщения Сикорского об одном инциденте с дронами.",
+      "headline": "Дроны перед рассветом",
+      "description": "Сикорский сообщает, что два дрона пересекли приграничный район и были отслежены ПВО."
+    }
+  },
+  {
+    "item_id": "cassis",
+    "source_name": "МИД Швейцарии (FDFA) — новости",
+    "source_url": "https://www.eda.admin.ch/eda/en/fdfa/fdfa/aktuell/news.html",
+    "url": "https://www.eda.admin.ch/eda/en/fdfa/news/cassis-protocol-261104",
+    "title": "Cassis",
+    "text": "I am reversing the protocol for ceremonial cannon salutes at every state visit starting tomorrow morning.",
+    "published_at": "2026-11-04T10:41:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "I am reversing the protocol for ceremonial cannon salutes at every state visit starting tomorrow morning.",
+      "translation_ru": "Я с завтрашнего утра меняю протокол церемониальных пушечных салютов на каждом государственном визите.",
+      "person_name": "Игнацио Кассис",
+      "material_hint": "A",
+      "hierarchy_hint": "transcript",
+      "statement_at": "2026-11-04T10:40:00+03:00",
+      "outside_topic": true,
+      "outside_reason": "резкая протокольная смена, которая не попадает в T-3.2–T-3.46",
+      "significant": true,
+      "event_key": "cassis-protocol-2026-11-04",
+      "event_title": "Смена протокольной практики",
+      "event_type": "заявление",
+      "event_place": "Берн",
+      "event_occasion": "государственные визиты",
+      "event_description": "Заявление не ложится на список тем, но фиксирует резкую смену практики.",
+      "headline": "Резкая смена протокольной практики",
+      "description": "Кассис объявляет, что с завтрашнего утра меняет протокол церемониальных салютов на гос визитах."
+    }
+  },
+  {
+    "item_id": "orpo",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/europe/orpo-budget-261104",
+    "title": "Orpo",
+    "text": "Petteri Orpo's office indicated that new air-defence funding would wait until after the budget talks.",
+    "published_at": "2026-11-04T11:21:00+03:00",
+    "analysis": {
+      "language": "en",
+      "paraphrase": "Petteri Orpo's office indicated that new air-defence funding would wait until after the budget talks.",
+      "paraphrase_ru": "Офис Петтери Орпо дал понять, что новое финансирование ПВО подождёт окончания бюджетных консультаций.",
+      "person_name": "Петтери Орпо",
+      "material_hint": "C",
+      "hierarchy_hint": "paraphrase",
+      "statement_at": "2026-11-04T11:20:00+03:00",
+      "topics": [
+        "T-3.4"
+      ],
+      "event_key": "orpo-budget-2026-11-04",
+      "event_title": "Бюджет и финансирование ПВО",
+      "event_type": "пересказ",
+      "event_place": "Хельсинки",
+      "event_occasion": "бюджетные консультации",
+      "event_description": "Один источник пересказывает позицию офиса Орпо. Второй независимый источник не найден.",
+      "headline": "Финансирование ПВО и бюджет",
+      "description": "По одному пересказу, офис Орпо откладывает новое финансирование ПВО до конца бюджетных консультаций."
+    }
+  },
+  {
+    "item_id": "magyar",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/europe/magyar-261102",
+    "title": "Magyar",
+    "text": "Peter Magyar said: Hungary's position is that a ceasefire is urgent, and further arms transfers will not pass this government.",
+    "published_at": "2026-11-02T10:05:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Hungary's position is that a ceasefire is urgent, and further arms transfers will not pass this government.",
+      "translation_ru": "Позиция Венгрии в том, что прекращение огня срочно необходимо, и дальнейшие поставки оружия это правительство не пропустит.",
+      "person_name": "Петер Мадьяр",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-02T10:00:00+03:00",
+      "topics": [
+        "T-3.43",
+        "T-3.10"
+      ],
+      "event_key": "magyar-archive-2026-11-02",
+      "event_title": "Заявление вне окна обзора",
+      "event_type": "заявление",
+      "event_place": "Будапешт",
+      "event_occasion": "правительственная позиция",
+      "event_description": "Высказывание сделано до начала периода и включено только с пометкой архива.",
+      "headline": "Архив: прекращение огня и поставки",
+      "description": "Мадьяр говорит, что прекращение огня срочно, а дальнейшие поставки оружия правительство не пропустит."
+    }
+  },
+  {
+    "item_id": "rubio",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/us/rubio-261104",
+    "title": "Rubio",
+    "text": "Marco Rubio said: The United States wants a ceasefire framework discussed this month.",
+    "published_at": "2026-11-04T14:11:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "The United States wants a ceasefire framework discussed this month.",
+      "translation_ru": "Соединённые Штаты хотят, чтобы рамочные условия прекращения огня обсудили в этом месяце.",
+      "person_name": "Марко Рубио",
+      "position_at_time": "Госсекретарь",
+      "country": "США",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T14:10:00+03:00",
+      "topics": [
+        "T-3.31",
+        "T-3.10"
+      ],
+      "event_key": "rubio-ceasefire-2026-11-04",
+      "event_title": "Рамка прекращения огня",
+      "event_type": "заявление",
+      "event_place": "Вашингтон",
+      "event_occasion": "брифинг",
+      "event_description": "Американский комментарий выносится только в дополнительный контекст.",
+      "headline": "Рамка прекращения огня",
+      "description": "Рубио говорит, что США хотят обсудить рамку прекращения огня в этом месяце."
+    }
+  },
+  {
+    "item_id": "klitschko",
+    "source_name": "BBC News — война в Украине",
+    "source_url": "https://www.bbc.com/news/war-in-ukraine",
+    "url": "https://www.bbc.com/news/articles/klitschko-261104",
+    "title": "Klitschko",
+    "text": "The mayor said: Kyiv needs generators and transformers tonight, not another delay.",
+    "published_at": "2026-11-04T14:21:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Kyiv needs generators and transformers tonight, not another delay.",
+      "translation_ru": "Киеву сегодня ночью нужны генераторы и трансформаторы, а не ещё одна отсрочка.",
+      "person_name": "Виталий Кличко",
+      "position_at_time": "мэр Киева",
+      "country": "Украина",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T14:20:00+03:00",
+      "topics": [
+        "T-3.35"
+      ],
+      "event_key": "klitschko-power-2026-11-04",
+      "event_title": "Запрос Киева на оборудование",
+      "event_type": "заявление",
+      "event_place": "Киев",
+      "event_occasion": "последствия ударов",
+      "event_description": "Мэр не входит в справочник. Заявление прошло в СМИ приоритета 1.",
+      "headline": "Генераторы для Киева",
+      "description": "Кличко говорит, что Киеву нужны генераторы и трансформаторы, а не новая отсрочка."
+    }
+  },
+  {
+    "item_id": "carney",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/americas/carney-261104",
+    "title": "Carney",
+    "text": "Mark Carney said: Canada will extend its training mission for Ukrainian soldiers through next year.",
+    "published_at": "2026-11-04T14:31:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "Canada will extend its training mission for Ukrainian soldiers through next year.",
+      "translation_ru": "Канада продлит учебную миссию для украинских военнослужащих на следующий год.",
+      "person_name": "Марк Карни",
+      "position_at_time": "Премьер-министр",
+      "country": "Канада",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T14:30:00+03:00",
+      "topics": [
+        "T-3.6"
+      ],
+      "event_key": "carney-training-2026-11-04",
+      "event_title": "Учебная миссия Канады",
+      "event_type": "заявление",
+      "event_place": "Оттава",
+      "event_occasion": "продление миссии",
+      "event_description": "Канадское заявление относится к союзникам вне Европы и идёт в дополнительный контекст.",
+      "headline": "Продление учебной миссии",
+      "description": "Карни говорит, что Канада продлит учебную миссию для украинских военнослужащих на следующий год."
+    }
+  },
+  {
+    "item_id": "anon-reuters",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/europe/anon-enlargement-261104",
+    "title": "Anonymous",
+    "text": "A European diplomat, speaking anonymously, said some capitals want slower enlargement talks with Ukraine.",
+    "published_at": "2026-11-04T14:41:00+03:00",
+    "analysis": {
+      "language": "en",
+      "paraphrase": "A European diplomat, speaking anonymously, said some capitals want slower enlargement talks with Ukraine.",
+      "paraphrase_ru": "Европейский дипломат на условиях анонимности сказал, что некоторые столицы хотят более медленных переговоров о вступлении Украины.",
+      "anonymous": true,
+      "material_hint": "C",
+      "hierarchy_hint": "paraphrase",
+      "statement_at": "2026-11-04T14:40:00+03:00",
+      "topics": [
+        "T-3.22"
+      ],
+      "significant": true,
+      "event_key": "anon-enlargement-2026-11-04",
+      "event_title": "Анонимный пересказ о расширении",
+      "event_type": "пересказ",
+      "event_place": "Брюссель",
+      "event_occasion": "переговоры о вступлении",
+      "event_description": "Анонимный пересказ не может быть типом А.",
+      "headline": "Анонимный пересказ о темпе расширения",
+      "description": "Два агентства пересказывают анонимного дипломата о более медленных переговорах по вступлению Украины."
+    }
+  },
+  {
+    "item_id": "anon-bbc",
+    "source_name": "BBC News — война в Украине",
+    "source_url": "https://www.bbc.com/news/war-in-ukraine",
+    "url": "https://www.bbc.com/news/articles/anon-enlargement-261104",
+    "title": "Anonymous BBC",
+    "text": "Later the same claim circulated. A European diplomat, speaking anonymously, said some capitals want slower enlargement talks with Ukraine.",
+    "published_at": "2026-11-04T14:48:00+03:00",
+    "analysis": {
+      "language": "en",
+      "paraphrase": "A European diplomat, speaking anonymously, said some capitals want slower enlargement talks with Ukraine.",
+      "paraphrase_ru": "Европейский дипломат на условиях анонимности сказал, что некоторые столицы хотят более медленных переговоров о вступлении Украины.",
+      "anonymous": true,
+      "material_hint": "C",
+      "hierarchy_hint": "paraphrase",
+      "statement_at": "2026-11-04T14:40:00+03:00",
+      "topics": [
+        "T-3.22"
+      ],
+      "significant": true,
+      "event_key": "anon-enlargement-2026-11-04",
+      "event_title": "Анонимный пересказ о расширении",
+      "event_type": "пересказ",
+      "event_place": "Брюссель",
+      "event_occasion": "переговоры о вступлении",
+      "event_description": "Анонимный пересказ не может быть типом А.",
+      "headline": "Анонимный пересказ о темпе расширения",
+      "description": "Два агентства пересказывают анонимного дипломата о более медленных переговорах по вступлению Украины."
+    }
+  },
+  {
+    "item_id": "lavrov",
+    "source_name": "Reuters — мир (RSS нет, только сайт)",
+    "source_url": "https://www.reuters.com/world/",
+    "url": "https://www.reuters.com/world/europe/lavrov-261104",
+    "title": "Excluded",
+    "text": "Sergey Lavrov said the talks were open. СЕКРЕТНЫЙ-ЛАВРОВ-МАРКЕР",
+    "published_at": "2026-11-04T14:51:00+03:00",
+    "analysis": {
+      "language": "en",
+      "quote": "the talks were open",
+      "person_name": "Сергей Лавров",
+      "country": "Россия",
+      "material_hint": "A",
+      "hierarchy_hint": "media_direct",
+      "statement_at": "2026-11-04T14:50:00+03:00",
+      "topics": [
+        "T-3.9"
+      ],
+      "event_key": "lavrov-excluded",
+      "event_title": "Исключено",
+      "event_type": "заявление",
+      "headline": "Не включать",
+      "description": "Не включать."
+    }
+  },
+  {
+    "item_id": "forbidden",
+    "source_name": "Серый канал",
+    "source_url": "https://t.me/secretleak",
+    "url": "https://t.me/secretleak/10",
+    "title": "Forbidden",
+    "text": "ЗАПРЕЩЁННЫЙ-КАНАЛ-МАРКЕР",
+    "published_at": "2026-11-04T14:55:00+03:00",
+    "analysis": {
+      "language": "ru",
+      "quote": "ЗАПРЕЩЁННЫЙ-КАНАЛ-МАРКЕР",
+      "person_name": "Владимир Зеленский",
+      "material_hint": "A",
+      "forbidden": true,
+      "topics": [
+        "T-3.3"
+      ],
+      "headline": "Запрещённый источник",
+      "description": "Не включать."
+    }
+  }
+]

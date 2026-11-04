@@ -1,0 +1,16 @@
+timezone: UTC+3
+database: data/news_agent.sqlite
+output: obzor.md
+llm_provider: mock
+llm_model: grok-4
+llm_base_url: https://api.x.ai/v1
+activate_candidates: false
+ingestion_mode: fixtures
+fixtures_path: tests/fixtures/items.json
+http_timeout: 20
+rate_limit_rps: 0.5
+user_agent: news-agent/1.0 (research; respects robots.txt; does not bypass paywalls)
+respect_robots: true
+max_items_per_source: 20
+log_level: INFO
+include_out_of_period: true
