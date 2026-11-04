@@ -162,6 +162,7 @@ export type StoredReview = {
   since: string;
   until: string;
   markdown: string;
+  name: string;
 };
 
 const REVIEWS = "/workspace/news_agent/reviews";
@@ -169,7 +170,7 @@ const REVIEWS = "/workspace/news_agent/reviews";
 export const listReviews = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => input)
   .handler(async (): Promise<StoredReview[]> => {
-    const { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } = await import("node:fs");
+    const { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } = await import("node:fs");
     const path = await import("node:path");
     const { spawnSync } = await import("node:child_process");
     mkdirSync(REVIEWS, { recursive: true });
@@ -199,21 +200,25 @@ export const listReviews = createServerFn({ method: "POST" })
         git(["push", "origin", "main"]);
       }
     }
-    const items: StoredReview[] = [];
+    const items: Array<StoredReview & { mtime: number }> = [];
     for (const name of readdirSync(REVIEWS)) {
       if (!name.endsWith(".md")) continue;
       const id = name.slice(0, -3);
-      const markdown = readFileSync(path.join(REVIEWS, name), "utf8");
+      const full = path.join(REVIEWS, name);
+      const markdown = readFileSync(full, "utf8");
       const parsed = periodFromMarkdown(markdown);
+      const until = parsed?.until || "";
       items.push({
         id,
         since: parsed?.since || "",
-        until: parsed?.until || "",
+        until,
         markdown,
+        name: storedName(id, markdown, until),
+        mtime: statSync(full).mtimeMs,
       });
     }
-    items.sort((left, right) => (left.until < right.until ? 1 : left.until > right.until ? -1 : left.id < right.id ? 1 : -1));
-    return items;
+    items.sort((left, right) => right.mtime - left.mtime || (left.id < right.id ? 1 : -1));
+    return items.map(({ mtime: _mtime, ...item }) => item);
   });
 
 export const readAgentRun = createServerFn({ method: "POST" })
@@ -234,4 +239,100 @@ export const readCurrentAgentRun = createServerFn({ method: "POST" })
     const id = readFileSync(currentPath, "utf8").trim();
     if (!isRunId(id) || !existsSync(path.join(RUNS, `${id}.json`))) return null;
     return loadStatus(id);
+  });
+
+const TRANSCRIPTS = "/workspace/news_agent/data/transcripts";
+
+export type TranscriptStatus = {
+  id: string;
+  status: "running" | "done" | "error";
+  message: string;
+  markdown: string;
+  name: string;
+  file_id: string;
+  error: string;
+};
+
+function storedName(id: string, markdown: string, until: string) {
+  if (markdown.startsWith("**Стенограмма") || id.startsWith("stenogramma_")) {
+    return `стенограмма_${id.replace(/^stenogramma_/, "")}`;
+  }
+  if (until) {
+    const [date, time] = until.slice(0, 16).split("T");
+    if (date && time) {
+      const [year, month, day] = date.split("-");
+      return `обзор_${time.replace(":", ".")}_${day}.${month}.${year}`;
+    }
+  }
+  return id;
+}
+
+function youtubeUrl(input: unknown) {
+  const url = ((input as { url?: string } | null)?.url || "").trim();
+  if (!/(?:youtu\.be\/|youtube\.com\/|youtube-nocookie\.com\/)/.test(url) && !/^[A-Za-z0-9_-]{11}$/.test(url)) {
+    throw new Error("Нужна ссылка на видео YouTube");
+  }
+  return { url };
+}
+
+export const startTranscript = createServerFn({ method: "POST" })
+  .inputValidator(youtubeUrl)
+  .handler(async ({ data }): Promise<{ id: string }> => {
+    const { randomBytes } = await import("node:crypto");
+    const { existsSync, mkdirSync, readFileSync, writeFileSync, openSync } = await import("node:fs");
+    const path = await import("node:path");
+    const { spawn } = await import("node:child_process");
+    mkdirSync(TRANSCRIPTS, { recursive: true });
+    const currentPath = path.join(TRANSCRIPTS, "current");
+    if (existsSync(currentPath)) {
+      const existing = readFileSync(currentPath, "utf8").trim();
+      const existingFile = path.join(TRANSCRIPTS, `${existing}.json`);
+      if (isRunId(existing) && existsSync(existingFile)) {
+        const current = JSON.parse(readFileSync(existingFile, "utf8")) as TranscriptStatus & { pid?: number };
+        const alive = current.status === "running" && current.pid && existsSync(`/proc/${current.pid}`);
+        if (alive) return { id: existing };
+      }
+    }
+    const id = randomBytes(8).toString("hex");
+    const file = path.join(TRANSCRIPTS, `${id}.json`);
+    const initial: TranscriptStatus = {
+      id,
+      status: "running",
+      message: "Беру субтитры YouTube",
+      markdown: "",
+      name: "",
+      file_id: "",
+      error: "",
+    };
+    writeFileSync(file, JSON.stringify(initial));
+    writeFileSync(currentPath, id);
+    const log = openSync(path.join(TRANSCRIPTS, `${id}.log`), "a");
+    const child = spawn("python3", ["-m", "news_agent.stenogramma_job", "--url", data.url, "--status", file], {
+      cwd: "/workspace/news_agent",
+      env: childEnv(),
+      detached: true,
+      stdio: ["ignore", log, log],
+    });
+    child.unref();
+    return { id };
+  });
+
+export const readTranscript = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => {
+    const id = (input as { id?: string } | null)?.id || "";
+    if (!isRunId(id)) throw new Error("Неизвестная стенограмма");
+    return { id };
+  })
+  .handler(async ({ data }): Promise<TranscriptStatus> => {
+    const { existsSync, readFileSync } = await import("node:fs");
+    const path = await import("node:path");
+    const file = path.join(TRANSCRIPTS, `${data.id}.json`);
+    if (!existsSync(file)) throw new Error("Стенограмма не найдена");
+    const raw = JSON.parse(readFileSync(file, "utf8")) as TranscriptStatus & { pid?: number };
+    if (raw.status === "running" && raw.pid && !existsSync(`/proc/${raw.pid}`)) {
+      raw.status = "error";
+      raw.error = raw.error || "Стенограмма оборвалась до записи файла.";
+      raw.message = raw.error;
+    }
+    return raw;
   });

@@ -137,14 +137,11 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def archive_review(status_path: Path, markdown: str) -> None:
-    """Keep the finished review in the git repo, not only in the ignored run folder."""
-    if not markdown.startswith("# Обзор"):
-        return
+def publish_markdown(stem: str, markdown: str, message: str) -> None:
+    """Write a finished file into the repo and push that folder only."""
     folder = Path("/workspace/news_agent/reviews")
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / f"{status_path.stem}.md"
-    target.write_text(markdown, encoding="utf-8")
+    (folder / f"{stem}.md").write_text(markdown, encoding="utf-8")
     try:
         import subprocess
 
@@ -156,14 +153,17 @@ def archive_review(status_path: Path, markdown: str) -> None:
         )
         if staged.returncode == 0:
             return
-        subprocess.run(
-            ["git", "-C", "/workspace", "commit", "-m", f"Сохранить обзор {status_path.stem}."],
-            check=False,
-            timeout=30,
-        )
+        subprocess.run(["git", "-C", "/workspace", "commit", "-m", message], check=False, timeout=30)
         subprocess.run(["git", "-C", "/workspace", "push", "origin", "main"], check=False, timeout=60)
     except Exception:
         return
+
+
+def archive_review(status_path: Path, markdown: str) -> None:
+    """Keep the finished review in the git repo, not only in the ignored run folder."""
+    if not markdown.startswith("# Обзор"):
+        return
+    publish_markdown(status_path.stem, markdown, f"Сохранить обзор {status_path.stem}.")
 
 
 if __name__ == "__main__":

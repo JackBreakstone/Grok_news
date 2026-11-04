@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import reviewJson from "@/data/review.json";
-import { listReviews, readAgentRun, readCurrentAgentRun, startAgentRun, type StoredReview } from "@/lib/agent-run";
+import { listReviews, readAgentRun, readCurrentAgentRun, readTranscript, startAgentRun, startTranscript, type StoredReview } from "@/lib/agent-run";
 
 type Block = {
   anchor: string;
@@ -60,6 +60,7 @@ type Generated = {
   markdown: string;
   empty: boolean;
   sample?: boolean;
+  transcript?: boolean;
 };
 
 type Preset = "1" | "3" | "8" | "prev" | null;
@@ -163,9 +164,18 @@ function downloadMarkdown(markdown: string, filename: string) {
 }
 
 function toGenerated(row: StoredReview): Generated {
-  const until = (row.until || FIXTURE_UNTIL).slice(0, 16);
-  const since = (row.since || until).slice(0, 16);
-  return { id: row.id, name: fileName(until), since, until, markdown: row.markdown, empty: !row.markdown.trim() };
+  const until = (row.until || "").slice(0, 16);
+  const since = (row.since || "").slice(0, 16);
+  const transcript = row.markdown.startsWith("**Стенограмма") || row.id.startsWith("stenogramma_");
+  return {
+    id: row.id,
+    name: row.name || (until ? fileName(until) : row.id),
+    since,
+    until,
+    markdown: row.markdown,
+    empty: !row.markdown.trim(),
+    transcript,
+  };
 }
 
 function mergeReviews(current: Generated[], archived: Generated[]) {
@@ -195,6 +205,10 @@ export function Desk() {
   const [selectedId, setSelectedId] = useState(seeded.id);
   const [statusLine, setStatusLine] = useState("Ожидание запуска. Внизу — учебный пример, не живой обзор.");
   const [failed, setFailed] = useState(false);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [transcriptRunning, setTranscriptRunning] = useState(false);
+  const [transcriptLine, setTranscriptLine] = useState("");
+  const transcriptPoll = useRef<number | null>(null);
   const pollRef = useRef<number | null>(null);
   const sinceRef = useRef(since);
   const untilRef = useRef(until);
@@ -276,8 +290,9 @@ export function Desk() {
       setFiles((current) => mergeReviews(current, archived));
       if (archived[0]) {
         setSelectedId((currentId) => (currentId === seeded.id ? archived[0].id : currentId));
-        setPreviousEnd((current) => archived[0].until || current);
       }
+      const latestReview = archived.find((item) => item.until);
+      if (latestReview) setPreviousEnd((current) => latestReview.until || current);
     });
     void readCurrentAgentRun({ data: {} }).then((status) => {
       if (!alive || !status) return;
@@ -299,6 +314,10 @@ export function Desk() {
     return () => {
       alive = false;
       stopPolling();
+      if (transcriptPoll.current !== null) {
+        window.clearInterval(transcriptPoll.current);
+        transcriptPoll.current = null;
+      }
     };
     // Resume once. Later clicks use launch().
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -321,6 +340,66 @@ export function Desk() {
     setPreset(next);
   }
 
+  function stopTranscript() {
+    if (transcriptPoll.current !== null) {
+      window.clearInterval(transcriptPoll.current);
+      transcriptPoll.current = null;
+    }
+  }
+
+  function watchTranscript(id: string) {
+    stopTranscript();
+    const tick = () => {
+      void readTranscript({ data: { id } })
+        .then((status) => {
+          setTranscriptLine(status.message || "");
+          if (status.status === "running") return;
+          stopTranscript();
+          setTranscriptRunning(false);
+          if (status.status === "done" && status.markdown) {
+            const file: Generated = {
+              id: status.file_id || id,
+              name: status.name || `стенограмма_${id}`,
+              since: "",
+              until: "",
+              markdown: status.markdown,
+              empty: false,
+              transcript: true,
+            };
+            setFiles((current) => [file, ...current.filter((item) => item.id !== file.id)]);
+            setSelectedId(file.id);
+            setTranscriptLine("Стенограмма готова");
+            return;
+          }
+          setTranscriptLine(status.error || status.message || "стенограмма отсутствует");
+        })
+        .catch((error: unknown) => {
+          stopTranscript();
+          setTranscriptRunning(false);
+          setTranscriptLine(error instanceof Error ? error.message : "Не удалось прочитать стенограмму");
+        });
+    };
+    tick();
+    transcriptPoll.current = window.setInterval(tick, 2000);
+  }
+
+  function makeTranscript() {
+    const url = videoUrl.trim();
+    if (transcriptRunning) return;
+    if (!/(?:youtu\.be\/|youtube\.com\/)/.test(url) && !/^[A-Za-z0-9_-]{11}$/.test(url)) {
+      setTranscriptLine("Нужна ссылка на видео YouTube");
+      return;
+    }
+    setTranscriptRunning(true);
+    setTranscriptLine("Беру субтитры YouTube");
+    void startTranscript({ data: { url } })
+      .then((started) => watchTranscript(started.id))
+      .catch((error: unknown) => {
+        setTranscriptRunning(false);
+        setTranscriptLine(error instanceof Error ? error.message : "Не удалось начать стенограмму");
+      });
+  }
+
   function launch() {
     if (running || invalid) return;
     setRunning(true);
@@ -337,8 +416,9 @@ export function Desk() {
 
   return (
     <div className="min-h-screen bg-night text-ink">
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:py-12">
-        <section className="panel-shadow mx-auto w-full max-w-md rounded-card bg-card px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:py-12">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+        <section className="panel-shadow w-full rounded-card bg-card px-4 py-6 sm:px-6">
           <div className="mb-5 text-center">
             <h1 className="flex items-center justify-center gap-2 text-2xl font-semibold tracking-tight">
               <span className="status-led" />
@@ -413,6 +493,31 @@ export function Desk() {
             <span className={failed ? "text-ink" : running ? "text-muted" : "text-ok"}>{statusLine}</span>
           </div>
         </section>
+
+        <section className="panel-shadow rounded-card bg-sand px-4 py-5 sm:px-5">
+          <p className="mb-3 text-xs font-semibold tracking-wide text-muted">ССЫЛКА НА ВИДЕО</p>
+          <input
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="https://www.youtube.com/watch?v=..."
+            aria-label="Ссылка на видео YouTube"
+            className="min-h-12 w-full rounded-2xl border border-line bg-sheet px-3 text-sm outline-none"
+            value={videoUrl}
+            onChange={(event) => setVideoUrl(event.target.value)}
+          />
+          <button
+            type="button"
+            className="launch-btn mt-3 min-h-12 w-full rounded-2xl text-base font-semibold"
+            onClick={makeTranscript}
+            disabled={transcriptRunning}
+          >
+            {transcriptRunning ? "Готовлю стенограмму…" : "Стенограмма из видео с субтитрами"}
+          </button>
+          {transcriptLine ? <p className="mt-3 text-sm text-ink">{transcriptLine}</p> : null}
+        </section>
+        </div>
 
         <FileWindow
           files={files}
@@ -537,7 +642,21 @@ function FileWindow({
       <div className="mt-4 flex flex-col gap-2 px-1 sm:flex-row sm:items-baseline sm:justify-between">
         <p className="text-base font-semibold">{file.name}</p>
         <p className="text-sm text-muted">
-          {dotted(file.since)} – {dotted(file.until)} мск{" "}
+          {file.since && file.until ? (
+            <>
+              {dotted(file.since)} – {dotted(file.until)} мск{" "}
+            </>
+          ) : null}
+          {!file.sample ? (
+            <a
+              href={`https://github.com/JackBreakstone/Grok_news/blob/main/news_agent/reviews/${file.id}.md`}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-accent"
+            >
+              на GitHub
+            </a>
+          ) : null}{" "}
           <button
             type="button"
             className="font-semibold text-accent"
@@ -548,7 +667,9 @@ function FileWindow({
         </p>
       </div>
       <p className="px-1 pt-1 text-xs text-muted">
-        {file.sample
+        {file.transcript
+          ? "Стенограмма по субтитрам YouTube. Роли стоят только там, где говорящий назван. Своих слов в тексте нет."
+          : file.sample
           ? "Учебный корпус. Цитаты из фикстур и не являются живыми новостями."
           : "Живой прогон. В файл попали только высказывания, которые прошли правила отбора. Цитата есть лишь если она дословно есть в тексте источника."}
       </p>

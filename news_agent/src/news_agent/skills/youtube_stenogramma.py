@@ -208,19 +208,62 @@ def _contents(title: str, transcript: str) -> str:
 
 
 def _russian(original: str, translate) -> str:
-    blocks = []
+    rows = []
     for line in original.splitlines():
         role, body = _split_role(line)
-        if not body:
-            continue
-        if detect_language(body) == "ru":
-            rendered = body
-        elif translate is None:
-            rendered = "ПЕРЕВОД НЕ ВЫПОЛНЕН"
-        else:
-            rendered = (translate(body) or "").strip() or "ПЕРЕВОД НЕ ВЫПОЛНЕН"
-        blocks.append(f"{role} {rendered}".strip() if role.startswith("[") else f"{role} {rendered}")
+        if body:
+            rows.append((role, body))
+    if len(rows) <= 8 and sum(len(body) for _, body in rows) <= 1500:
+        return "\n".join(_render_row(role, _one(body, translate)) for role, body in rows)
+    blocks = []
+    chunk: list[tuple[str, str]] = []
+    size = 0
+    for role, body in rows:
+        if chunk and size + len(body) > 1400:
+            blocks.extend(_render_chunk(chunk, translate))
+            chunk = []
+            size = 0
+        chunk.append((role, body))
+        size += len(body)
+    blocks.extend(_render_chunk(chunk, translate))
     return "\n".join(blocks)
+
+
+def _one(body: str, translate) -> str:
+    if detect_language(body) == "ru":
+        return body
+    if translate is None:
+        return "ПЕРЕВОД НЕ ВЫПОЛНЕН"
+    return (translate(body) or "").strip() or "ПЕРЕВОД НЕ ВЫПОЛНЕН"
+
+
+def _render_row(role: str, rendered: str) -> str:
+    if not role:
+        return rendered
+    if role.startswith("["):
+        return f"{role} {rendered}".strip()
+    return f"{role} {rendered}"
+
+
+def _render_chunk(chunk: list[tuple[str, str]], translate) -> list[str]:
+    if len(chunk) <= 1:
+        return [_render_row(role, _one(body, translate)) for role, body in chunk]
+    packed = "\n".join(f"[{index}] {body}" for index, (_, body) in enumerate(chunk) if detect_language(body) != "ru")
+    found: dict[int, str] = {}
+    if packed and translate is not None:
+        raw = (translate(packed) or "").strip()
+        for match in re.finditer(r"(?m)^\[(\d+)\]\s*(.+)$", raw):
+            found[int(match.group(1))] = match.group(2).strip()
+    if packed and len(found) < packed.count("\n") + 1:
+        return [_render_row(role, _one(body, translate)) for role, body in chunk]
+    rendered = []
+    for index, (role, body) in enumerate(chunk):
+        if detect_language(body) == "ru":
+            text = body
+        else:
+            text = found.get(index) or "ПЕРЕВОД НЕ ВЫПОЛНЕН"
+        rendered.append(_render_row(role, text))
+    return rendered
 
 
 def _split_role(line: str) -> tuple[str, str]:

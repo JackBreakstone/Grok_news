@@ -194,3 +194,11 @@ def test_stenogramma_uses_youtube_text_roles_and_russian_order():
         assert exc.message == "стенограмма отсутствует"
     else:
         raise AssertionError("missing transcript must be an error")
+
+
+def test_video_participants_come_only_from_the_title():
+    from news_agent.stenogramma_job import video_participants
+
+    found = video_participants("Пресс-конференция Владимира Зеленского", "Офис Президента")
+    assert [item["name"] for item in found] == ["Владимир Зеленский"]
+    assert video_participants("Emerging technologies and drones", "NATO") == []
