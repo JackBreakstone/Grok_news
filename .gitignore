@@ -10,3 +10,4 @@ screenshots/
 *.py[cod]
 *.sqlite
 news_agent/data/*.sqlite
+news_agent/data/runs/

@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from news_agent.extraction.heuristic import draft_from_raw
+from news_agent.extraction.people import bind_author
 from news_agent.ingestion.collector import collect_live, load_fixture_items
 from news_agent.models import ReviewDocument
 from news_agent.nlp.base import MockLLM, NoneLLM
@@ -20,8 +21,35 @@ def build_llm(mode: str, api_key: str = "", base_url: str = "", model: str = "")
     if mode == "none":
         return NoneLLM()
     if mode == "live":
-        return LiveLLM(api_key=api_key, base_url=base_url or "https://api.x.ai/v1", model=model or "grok-4")
+        return _CappedLLM(
+            LiveLLM(api_key=api_key, base_url=base_url or "https://api.x.ai/v1", model=model or "grok-4"),
+            limit=15,
+        )
     return MockLLM()
+
+
+class _CappedLLM:
+    """Live translation is capped so one button press cannot stall on the model."""
+
+    def __init__(self, inner, limit: int) -> None:
+        self.inner = inner
+        self.limit = limit
+        self.used = 0
+
+    def detect_language(self, text: str) -> str:
+        return self.inner.detect_language(text)
+
+    def classify_topics(self, text: str) -> list[str]:
+        return self.inner.classify_topics(text)
+
+    def summarize(self, text: str) -> str:
+        return self.inner.summarize(text)
+
+    def translate(self, text: str, source_lang: str) -> str | None:
+        if self.used >= self.limit:
+            return None
+        self.used += 1
+        return self.inner.translate(text, source_lang)
 
 
 def run_agent(
@@ -43,6 +71,8 @@ def run_agent(
     respect_robots: bool = True,
     x_bearer: str = "",
     now: datetime | None = None,
+    on_progress=None,
+    stats: dict | None = None,
 ) -> ReviewDocument:
     start, end = resolve_period(since, until, now=now)
     catalog = load_catalog(activate_candidates=activate_candidates)
@@ -57,9 +87,22 @@ def run_agent(
     if live and not raw_items:
         import httpx
 
-        with httpx.Client(timeout=20, headers={"User-Agent": user_agent}) as client:
+        with httpx.Client(timeout=18, headers={"User-Agent": user_agent}, follow_redirects=True) as client:
             raw_items.extend(
-                collect_live(catalog, client, user_agent, rps, respect_robots, x_bearer, limit=20)
+                collect_live(
+                    catalog,
+                    client,
+                    user_agent,
+                    rps,
+                    respect_robots,
+                    x_bearer,
+                    limit=8,
+                    since=start,
+                    until=end,
+                    progress=on_progress,
+                    x_api_key=api_key,
+                    stats=stats,
+                )
             )
     run_id = 0
     if not dry_run:
@@ -78,6 +121,12 @@ def run_agent(
                 published.isoformat() if published else None,
             )
         drafts.append(draft_from_raw(item, llm))
+    for draft in drafts:
+        bind_author(draft, catalog)
+        if not draft.description:
+            draft.description = (llm.summarize(draft.text) or draft.title or "")[:400]
+        if not draft.headline:
+            draft.headline = (draft.title or draft.description or "Высказывание")[:180]
     drafts = stitch_threads(drafts)
     drafts.sort(key=lambda draft: draft.published_at or draft.statement_at or datetime.min.replace(tzinfo=UTC3))
 

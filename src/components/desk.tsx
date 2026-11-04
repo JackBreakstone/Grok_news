@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
 import reviewJson from "@/data/review.json";
-import emptyJson from "@/data/empty.json";
+import { readAgentRun, startAgentRun } from "@/lib/agent-run.server";
 
 type Block = {
   anchor: string;
@@ -59,12 +59,12 @@ type Generated = {
   until: string;
   markdown: string;
   empty: boolean;
+  sample?: boolean;
 };
 
 type Preset = "1" | "3" | "8" | "prev" | null;
 
 const review = reviewJson as ReviewFile;
-const emptyReview = emptyJson as ReviewFile;
 
 const FIXTURE_SINCE = "2026-11-03T15:00";
 const FIXTURE_UNTIL = "2026-11-04T15:00";
@@ -103,12 +103,6 @@ function dotted(wall: string) {
   return `${day}.${month}.${year} ${time}`;
 }
 
-function fmtBound(wall: string) {
-  const [date, time] = wall.split("T");
-  const [year, month, day] = date.split("-");
-  return `${time}; ${day}.${month}.${year}`;
-}
-
 function fileName(until: string) {
   const [date, time] = until.split("T");
   const [year, month, day] = date.split("-");
@@ -119,139 +113,6 @@ function hoursLabel(since: string, until: string) {
   const hours = (wallToMs(until) - wallToMs(since)) / 3600000;
   if (!Number.isFinite(hours) || hours < 0) return "0.0";
   return (Math.round(hours * 10) / 10).toFixed(1);
-}
-
-function parseRuStamp(stamp: string) {
-  const match = stamp.match(/(\d{2}):(\d{2}),\s*(\d{2})\.(\d{2})\.(\d{4})/);
-  if (!match) return Number.NaN;
-  const [, hour, minute, day, month, year] = match;
-  return Date.parse(`${year}-${month}-${day}T${hour}:${minute}:00+03:00`);
-}
-
-function sameMinute(left: string, right: string) {
-  return left.slice(0, 16) === right.slice(0, 16);
-}
-
-function quoteSpeech(block: Block) {
-  if (block.type === "В" || !block.speech) return false;
-  return !block.speech.startsWith("Цитата") && !block.speech.startsWith("ПЕРЕВОД");
-}
-
-function blockMarkdown(block: Block, archive: boolean) {
-  const speech = block.speech?.trim() ?? "";
-  const spoken = !speech
-    ? "ЦИТАТА НЕ ПРИВОДИТСЯ: фрагмент не подтверждён текстом источника."
-    : quoteSpeech(block)
-      ? `«${speech}»`
-      : speech;
-  const service = archive
-    ? [block.service && block.service !== "—" ? block.service : "", "АРХИВ: высказывание вне периода обзора"]
-        .filter(Boolean)
-        .join("; ")
-    : block.service || "—";
-  const lines = [
-    `### [${block.stamp}] — ${block.author} — ${block.headline}`,
-    "",
-    `**Событие:** ${block.event || "—"}`,
-    "",
-    `**Тема:** ${block.topic}`,
-    "",
-    `**Тип материала:** ${block.type}`,
-    "",
-    `**Достоверность:** ${block.reliability}`,
-    "",
-    `**Описание:** ${block.description}`,
-    "",
-    "**ПРЯМАЯ РЕЧЬ (перевод):**",
-    "",
-    spoken,
-    "",
-  ];
-  if (block.original && block.language && block.language !== "ru" && quoteSpeech(block)) {
-    lines.push("<details><summary>ПРЯМАЯ РЕЧЬ (оригинал)</summary>", "", block.original, "", "</details>", "");
-  }
-  lines.push("**Отсылки:**", "");
-  if (block.refs?.length) {
-    for (const url of block.refs) lines.push(`- ${url}`);
-  } else {
-    lines.push("- источник не указан");
-  }
-  lines.push("", `**Служебное:** ${service}`, "");
-  return lines.join("\n");
-}
-
-function buildMarkdown(since: string, until: string) {
-  if (sameMinute(since, FIXTURE_SINCE) && sameMinute(until, FIXTURE_UNTIL)) {
-    return { markdown: review.markdown, empty: false };
-  }
-  const from = wallToMs(since);
-  const to = wallToMs(until);
-  const title = `Обзор [${fmtBound(since)} - ${fmtBound(until)}]`;
-  const keptGroups: Group[] = [];
-  const archive: Block[] = [];
-  for (const group of review.groups) {
-    const blocks = group.blocks.filter((block) => {
-      const time = parseRuStamp(block.stamp);
-      return time >= from && time <= to;
-    });
-    for (const block of group.blocks) {
-      const time = parseRuStamp(block.stamp);
-      if (time < from) archive.push(block);
-    }
-    if (blocks.length) keptGroups.push({ ...group, blocks });
-  }
-  const context = review.additional.filter((item) => {
-    const time = parseRuStamp(item.time);
-    return time >= from && time <= to;
-  });
-  if (!keptGroups.length && !context.length) {
-    const phrase = emptyReview.empty_phrase.replace(
-      /\[[^\]]+\]/,
-      `[${fmtBound(since)} - ${fmtBound(until)}]`,
-    );
-    return { markdown: `# ${title}\n\n${phrase}\n`, empty: true };
-  }
-  const main = keptGroups.flatMap((group) => group.blocks);
-  const highlights = [...main].sort(
-    (left, right) => left.rank - right.rank || parseRuStamp(left.stamp) - parseRuStamp(right.stamp),
-  );
-  const shown = highlights.slice(0, 10);
-  const parts = [`# ${title}`, ""];
-  if (shown.length) {
-    parts.push("## Главное за период", "");
-    for (const item of shown) {
-      parts.push(`- [${item.time}] — ${item.description}`);
-    }
-    parts.push("");
-  }
-  keptGroups.forEach((group) => {
-    if (group.blocks.length >= 2 && group.header) {
-      parts.push(group.header, "");
-    }
-    for (const block of group.blocks) parts.push(blockMarkdown(block, false));
-  });
-  if (archive.length && (main.length || context.length)) {
-    parts.push("> Архив: высказывания того же корпуса вне выбранного периода.", "");
-    for (const block of archive) parts.push(blockMarkdown(block, true));
-  }
-  if (context.length) {
-    parts.push("## Дополнительный контекст", "");
-    for (const item of context) {
-      parts.push(
-        `### [${item.time}] — ${item.author} — ${item.headline}`,
-        "",
-        `**Причина включения:** ${item.reason}`,
-        "",
-        `**Описание:** ${item.description}`,
-        "",
-        `**Цитата (если есть):** ${item.quote ? `«${item.quote}»` : "—"}`,
-        "",
-        `**Ссылка:** ${item.link || "источник не указан"}`,
-        "",
-      );
-    }
-  }
-  return { markdown: parts.join("\n").trim() + "\n", empty: false };
 }
 
 function downloadMarkdown(markdown: string, filename: string) {
@@ -271,6 +132,7 @@ const seeded: Generated = {
   until: FIXTURE_UNTIL,
   markdown: review.markdown,
   empty: false,
+  sample: true,
 };
 
 export function Desk() {
@@ -281,19 +143,17 @@ export function Desk() {
   const [running, setRunning] = useState(false);
   const [files, setFiles] = useState<Generated[]>([seeded]);
   const [selectedId, setSelectedId] = useState(seeded.id);
-  const [statusName, setStatusName] = useState(seeded.name);
+  const [statusLine, setStatusLine] = useState("Ожидание запуска. Внизу — учебный пример, не живой обзор.");
+  const [failed, setFailed] = useState(false);
+  const pollRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const now = nowWall();
-    if (wallToMs(now) > wallToMs(FIXTURE_UNTIL)) {
-      setUntil(now);
-      setSince(FIXTURE_UNTIL);
-      setPreset("prev");
-    } else {
-      setSince(FIXTURE_SINCE);
-      setUntil(FIXTURE_UNTIL);
-      setPreset(null);
-    }
+    const end = nowWall();
+    setUntil(end);
+    setSince(addHours(end, -24));
+    return () => {
+      if (pollRef.current) window.clearInterval(pollRef.current);
+    };
   }, []);
 
   const selected = files.find((file) => file.id === selectedId) ?? files[0];
@@ -311,27 +171,60 @@ export function Desk() {
   function launch() {
     if (running || invalid) return;
     setRunning(true);
-    window.setTimeout(() => {
-      const built = buildMarkdown(since, until);
-      const next: Generated = {
-        id: crypto.randomUUID(),
-        name: fileName(until),
-        since,
-        until,
-        markdown: built.markdown,
-        empty: built.empty,
-      };
-      setFiles((current) => [next, ...current]);
-      setSelectedId(next.id);
-      setStatusName(next.name);
-      setPreviousEnd(until);
-      setPreset("prev");
-      setRunning(false);
-      document.getElementById("file-view")?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        block: "start",
+    setFailed(false);
+    setStatusLine("Запускаю просмотр реестра…");
+    if (pollRef.current) window.clearInterval(pollRef.current);
+    void startAgentRun({ data: { since, until } })
+      .then((started) => {
+        const tick = () => {
+          void readAgentRun({ data: { id: started.id } })
+            .then((status) => {
+              if (status.status === "running") {
+                setStatusLine(status.message || "Идёт просмотр источников…");
+                return;
+              }
+              if (pollRef.current) window.clearInterval(pollRef.current);
+              pollRef.current = null;
+              setRunning(false);
+              if (status.status === "error") {
+                setFailed(true);
+                setStatusLine(status.error || status.message || "Прогон остановился с ошибкой");
+                return;
+              }
+              const next: Generated = {
+                id: started.id,
+                name: fileName(until),
+                since,
+                until,
+                markdown: status.markdown || "",
+                empty: status.empty,
+              };
+              setFiles((current) => [next, ...current.filter((file) => file.id !== next.id)]);
+              setSelectedId(next.id);
+              setPreviousEnd(until);
+              setPreset("prev");
+              setStatusLine(status.message || `Готово: ${next.name}`);
+              document.getElementById("file-view")?.scrollIntoView({
+                behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+                block: "start",
+              });
+            })
+            .catch((error: unknown) => {
+              if (pollRef.current) window.clearInterval(pollRef.current);
+              pollRef.current = null;
+              setRunning(false);
+              setFailed(true);
+              setStatusLine(error instanceof Error ? error.message : "Не удалось прочитать статус прогона");
+            });
+        };
+        tick();
+        pollRef.current = window.setInterval(tick, 2000);
+      })
+      .catch((error: unknown) => {
+        setRunning(false);
+        setFailed(true);
+        setStatusLine(error instanceof Error ? error.message : "Не удалось запустить агента");
       });
-    }, 420);
   }
 
   return (
@@ -400,11 +293,7 @@ export function Desk() {
           </button>
 
           <div className="mt-3 rounded-2xl border border-line bg-sheet px-3 py-3 text-sm">
-            {running ? (
-              <span className="text-muted">Отбор высказываний…</span>
-            ) : (
-              <span className="text-ok">Готово: {statusName}</span>
-            )}
+            <span className={failed ? "text-ink" : running ? "text-muted" : "text-ok"}>{statusLine}</span>
           </div>
         </section>
 
@@ -516,7 +405,9 @@ function FileWindow({
         </p>
       </div>
       <p className="px-1 pt-1 text-xs text-muted">
-        Учебный корпус. Цитаты из фикстур и не являются живыми новостями.
+        {file.sample
+          ? "Учебный корпус. Цитаты из фикстур и не являются живыми новостями."
+          : "Живой прогон. В файл попали только высказывания, которые прошли правила отбора. Цитата есть лишь если она дословно есть в тексте источника."}
       </p>
 
       <div className="mt-3 max-h-[70vh] overflow-y-auto rounded-2xl border border-line bg-sheet">

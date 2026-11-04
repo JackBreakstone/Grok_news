@@ -1,13 +1,20 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from urllib.parse import urljoin, urlparse
 
-from news_agent.ingestion.html_fetch import RateLimiter, html_to_text, looks_like_paywall
+from news_agent.ingestion.google_news import recover_open_copy
+from news_agent.ingestion.html_fetch import RateLimiter, html_to_text, looks_like_paywall, strip_html
 from news_agent.ingestion.robots import RobotsCache
 from news_agent.ingestion.rss import parse_feed
 from news_agent.ingestion.social import fetch_x_posts, parse_public_telegram
+from news_agent.ingestion.x_live import posts_for_handles
 from news_agent.models import Catalog, SourceRecord
+from news_agent.timeutil import in_period, parse_dt
 
 
 def iter_registry_sources(catalog: Catalog):
@@ -29,64 +36,363 @@ def load_fixture_items(path: str) -> list[dict]:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def collect_live(catalog: Catalog, client, user_agent: str, rps: float, respect_robots: bool, x_bearer: str, limit: int) -> list[dict]:
+def x_handle(source: SourceRecord) -> str:
+    url = source.url or ""
+    if "x.com/" not in url and "twitter.com/" not in url:
+        return ""
+    handle = url.rstrip("/").split("/")[-1]
+    if handle.startswith("@"):
+        handle = handle[1:]
+    if not handle or handle.lower() in {"home", "share", "intent", "i", "search"}:
+        return ""
+    return handle
+
+
+def _in_window(published, since, until) -> bool:
+    if since is None or until is None:
+        return True
+    return in_period(published, since, until) is True
+
+
+def _registry_feed_allowed(robots: RobotsCache, url: str, client) -> bool:
+    host = urlparse(url).netloc
+    # The registry stores Google News RSS as the feed, and paywall recovery uses the same public search.
+    if host.endswith("news.google.com") and "/rss" in url:
+        return True
+    return robots.allowed(url, fetcher=lambda target: _get_text(client, target))
+
+
+def collect_live(
+    catalog: Catalog,
+    client,
+    user_agent: str,
+    rps: float,
+    respect_robots: bool,
+    x_bearer: str,
+    limit: int,
+    *,
+    since=None,
+    until=None,
+    progress=None,
+    x_api_key: str = "",
+    stats: dict | None = None,
+) -> list[dict]:
     robots = RobotsCache(user_agent, respect=respect_robots)
     limiter = RateLimiter(rps)
-    items: list[dict] = []
-    for source in iter_registry_sources(catalog):
-        batch = _collect_source(source, client, robots, limiter, x_bearer, limit)
-        items.extend(batch)
+    sources = list(iter_registry_sources(catalog))
+    cap = os.environ.get("NEWS_AGENT_SOURCE_CAP")
+    if cap and cap.isdigit():
+        sources = sources[: int(cap)]
+    x_sources = [source for source in sources if x_handle(source)]
+    web_sources = [source for source in sources if not x_handle(source)]
+    bucket: list[dict] = []
+    done = 0
+    total = len(sources)
+    gate = threading.Lock()
+    book = stats if stats is not None else {}
+    book.setdefault("checked", 0)
+    book.setdefault("failed", 0)
+    book.setdefault("failed_names", [])
+    book.setdefault("recovered", 0)
+    book.setdefault("google_news", 0)
+    book.setdefault("google_news_cap", 25)
+
+    def mark(name: str, batch: list[dict]) -> None:
+        nonlocal done
+        with gate:
+            bucket.extend(batch)
+            done += 1
+            book["checked"] = done
+            snapshot = done
+            current = len(bucket)
+        if progress:
+            progress(snapshot, total, name, current)
+
+    def one_web(source: SourceRecord) -> None:
+        try:
+            batch = _collect_web(source, client, robots, limiter, limit, since, until, book, user_agent)
+        except Exception:
+            batch = []
+            book["failed"] = int(book.get("failed", 0)) + 1
+            names = book.setdefault("failed_names", [])
+            if len(names) < 12:
+                names.append(source.name)
+        mark(source.name, batch)
+
+    def run_x() -> None:
+        groups = [x_sources[index : index + 8] for index in range(0, len(x_sources), 8)]
+        found: dict[str, list[dict]] = {}
+        if x_api_key and since is not None and until is not None:
+            for group in groups:
+                handles = [x_handle(source) for source in group]
+                try:
+                    posts = posts_for_handles(x_api_key, client, handles, since, until)
+                except Exception:
+                    posts = []
+                    book["failed"] = int(book.get("failed", 0)) + 1
+                for post in posts:
+                    found.setdefault(post["handle"].lower(), []).append(post)
+                for source in group:
+                    mark(source.name, _decorate_posts(found.get(x_handle(source).lower(), []), source, limit))
+            return
+        for source in x_sources:
+            batch: list[dict] = []
+            if x_bearer:
+                try:
+                    limiter.wait(source.url)
+                    posts = fetch_x_posts(x_handle(source), x_bearer, client)
+                    batch = _decorate_posts(posts, source, limit)
+                except Exception:
+                    book["failed"] = int(book.get("failed", 0)) + 1
+            mark(source.name, batch)
+
+    workers = 6 if len(web_sources) > 1 else 1
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        pending = [pool.submit(run_x)]
+        pending.extend(pool.submit(one_web, source) for source in web_sources)
+        for future in as_completed(pending):
+            future.result()
+    return bucket
+
+
+def _decorate_posts(posts: list[dict], source: SourceRecord, limit: int) -> list[dict]:
+    items = []
+    for post in posts[:limit]:
+        items.append(
+            {
+                "item_id": post.get("item_id") or post.get("url"),
+                "source_name": source.name,
+                "source_url": source.url,
+                "url": post.get("url") or source.url,
+                "title": post.get("title") or source.name,
+                "text": post.get("text") or "",
+                "published_at": post.get("published_at"),
+            }
+        )
     return items
 
 
-def _collect_source(source: SourceRecord, client, robots: RobotsCache, limiter: RateLimiter, x_bearer: str, limit: int) -> list[dict]:
+def _collect_web(source, client, robots, limiter, limit, since, until, stats, user_agent) -> list[dict]:
     target = source.rss_url or source.url
     if not target:
         return []
-    if "x.com/" in source.url and not source.rss_url:
-        handle = source.url.rstrip("/").split("/")[-1]
-        if not x_bearer:
-            return []
-        limiter.wait(source.url)
-        posts = fetch_x_posts(handle, x_bearer, client)
-        for post in posts:
-            post["source_name"] = source.name
-            post["source_url"] = source.url
-        return posts[:limit]
-    if not robots.allowed(target, fetcher=lambda url: _get_text(client, url)):
+    if "t.me/" in (source.url or target):
+        return _telegram(source, client, robots, limiter, limit, since, until, user_agent)
+    if not _registry_feed_allowed(robots, target, client):
         return []
     limiter.wait(target)
-    response = client.get(target, headers={"User-Agent": robots.user_agent}, follow_redirects=True)
+    response = client.get(target, headers={"User-Agent": user_agent}, follow_redirects=True)
     body = response.text
+    final_url = str(response.url)
     if looks_like_paywall(response.status_code, body):
-        return [
+        recovered = recover_open_copy(
+            client,
+            robots,
+            limiter,
             {
                 "item_id": target,
                 "source_name": source.name,
                 "source_url": source.url,
-                "url": target,
+                "url": final_url,
                 "title": source.name,
                 "text": "",
                 "published_at": None,
-                "analysis": {"full_text_unavailable": True, "description": "Полный текст недоступен без обхода paywall."},
+            },
+            stats,
+        )
+        return [recovered] if recovered and _in_window(parse_dt(recovered.get("published_at")), since, until) else []
+    if source.rss_url or _looks_like_feed(target) or _body_is_feed(body):
+        return _expand_feed(parse_feed(body, source.name, source.url), client, robots, limiter, limit, since, until, stats, user_agent, source)
+    discovered = _discover_rss(body, final_url)
+    if discovered and _registry_feed_allowed(robots, discovered, client):
+        limiter.wait(discovered)
+        feed = client.get(discovered, headers={"User-Agent": user_agent}, follow_redirects=True)
+        items = _expand_feed(
+            parse_feed(feed.text, source.name, source.url),
+            client,
+            robots,
+            limiter,
+            limit,
+            since,
+            until,
+            stats,
+            user_agent,
+            source,
+        )
+        if items:
+            return items
+    return _linked_articles(body, final_url, source, client, robots, limiter, limit, since, until, stats, user_agent)
+
+
+def _telegram(source, client, robots, limiter, limit, since, until, user_agent) -> list[dict]:
+    url = source.url
+    if "t.me/" in url and "/s/" not in url:
+        url = "https://t.me/s/" + url.rstrip("/").split("/")[-1]
+    if not _registry_feed_allowed(robots, url, client):
+        return []
+    limiter.wait(url)
+    response = client.get(url, headers={"User-Agent": user_agent}, follow_redirects=True)
+    items = []
+    for item in parse_public_telegram(response.text, source.name, source.url, url):
+        if _in_window(parse_dt(item.get("published_at")), since, until):
+            items.append(item)
+        if len(items) >= limit:
+            break
+    return items
+
+
+def _expand_feed(items, client, robots, limiter, limit, since, until, stats, user_agent, source) -> list[dict]:
+    kept = []
+    for item in items:
+        published = parse_dt(item.get("published_at"))
+        if since is not None and not _in_window(published, since, until):
+            continue
+        item["text"] = strip_html(str(item.get("text") or ""))
+        item["title"] = strip_html(str(item.get("title") or ""))
+        if len(item["text"]) < 400 and item.get("url"):
+            filled = _fetch_article(item, client, robots, limiter, stats, user_agent)
+            if filled is None:
+                continue
+            item = filled
+        if len(item.get("text") or "") < 40:
+            continue
+        kept.append(item)
+        if len(kept) >= limit:
+            break
+    return kept
+
+
+def _fetch_article(item, client, robots, limiter, stats, user_agent) -> dict | None:
+    url = str(item.get("url") or "")
+    if not url or not _registry_feed_allowed(robots, url, client):
+        return item if len(item.get("text") or "") >= 40 else None
+    limiter.wait(url)
+    try:
+        response = client.get(url, headers={"User-Agent": user_agent}, follow_redirects=True)
+    except (OSError, ValueError):
+        return item if len(item.get("text") or "") >= 40 else None
+    if looks_like_paywall(response.status_code, response.text):
+        recovered = recover_open_copy(client, robots, limiter, item, stats)
+        return recovered
+    text = html_to_text(response.text)
+    if len(text) > len(item.get("text") or ""):
+        item = dict(item)
+        item["text"] = text
+        if not item.get("published_at"):
+            item["published_at"] = _published_from_html(response.text)
+    return item
+
+
+def _linked_articles(html, page_url, source, client, robots, limiter, limit, since, until, stats, user_agent) -> list[dict]:
+    items = []
+    for link in _article_links(html, page_url, limit):
+        if not _registry_feed_allowed(robots, link, client):
+            continue
+        limiter.wait(link)
+        try:
+            response = client.get(link, headers={"User-Agent": user_agent}, follow_redirects=True)
+        except (OSError, ValueError):
+            continue
+        published = _published_from_html(response.text)
+        if looks_like_paywall(response.status_code, response.text):
+            recovered = recover_open_copy(
+                client,
+                robots,
+                limiter,
+                {
+                    "item_id": link,
+                    "source_name": source.name,
+                    "source_url": source.url,
+                    "url": link,
+                    "title": source.name,
+                    "text": "",
+                    "published_at": published.isoformat() if published else None,
+                },
+                stats,
+            )
+            if recovered and _in_window(parse_dt(recovered.get("published_at")), since, until):
+                items.append(recovered)
+            continue
+        if not _in_window(published, since, until):
+            continue
+        text = html_to_text(response.text)
+        if len(text) < 80:
+            continue
+        items.append(
+            {
+                "item_id": link,
+                "source_name": source.name,
+                "source_url": source.url,
+                "url": str(response.url),
+                "title": _title_from_html(response.text) or source.name,
+                "text": text,
+                "published_at": published.isoformat() if published else None,
             }
-        ]
-    if source.rss_url or _looks_like_feed(target):
-        return parse_feed(body, source.name, source.url)[:limit]
-    if "t.me/" in target and "/s/" in target:
-        return parse_public_telegram(body, source.name, source.url, target)[:limit]
-    text = html_to_text(body)
-    return [
-        {
-            "item_id": target,
-            "source_name": source.name,
-            "source_url": source.url,
-            "url": str(response.url),
-            "title": source.name,
-            "text": text,
-            "published_at": None,
-        }
-    ]
+        )
+    return items
+
+
+def _article_links(html: str, page_url: str, limit: int) -> list[str]:
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html or "", "html.parser")
+    host = urlparse(page_url).netloc
+    found: list[str] = []
+    for node in soup.select("a[href]"):
+        href = urljoin(page_url, node.get("href") or "")
+        parsed = urlparse(href)
+        if parsed.netloc != host or parsed.scheme not in {"http", "https"}:
+            continue
+        path = parsed.path.lower()
+        if path in {"", "/"} or href.rstrip("/") == page_url.rstrip("/"):
+            continue
+        if not any(token in path for token in ("/news", "/press", "/article", "/statement", "/speech", "/actualit", "/20")):
+            continue
+        if href not in found:
+            found.append(href)
+        if len(found) >= limit:
+            break
+    return found
+
+
+def _discover_rss(html: str, page_url: str) -> str:
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html or "", "html.parser")
+    node = soup.find("link", attrs={"type": lambda value: bool(value) and "rss" in str(value).lower()})
+    if node is None or not node.get("href"):
+        return ""
+    return urljoin(page_url, node["href"])
+
+
+def _published_from_html(html: str):
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html or "", "html.parser")
+    for key in ("article:published_time", "datePublished", "pubdate", "publishdate"):
+        node = soup.find("meta", property=key) or soup.find("meta", attrs={"name": key})
+        if node and node.get("content"):
+            parsed = parse_dt(node["content"])
+            if parsed:
+                return parsed
+    stamp = soup.find("time")
+    if stamp and stamp.get("datetime"):
+        return parse_dt(stamp["datetime"])
+    return None
+
+
+def _title_from_html(html: str) -> str:
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(html or "", "html.parser")
+    if soup.title and soup.title.get_text(strip=True):
+        return soup.title.get_text(strip=True)
+    return ""
+
+
+def _body_is_feed(body: str) -> bool:
+    sample = (body or "")[:400].lstrip().lower()
+    return sample.startswith("<?xml") or sample.startswith("<rss") or "<rss" in sample or "<feed" in sample
 
 
 def _get_text(client, url: str) -> str:

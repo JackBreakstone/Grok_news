@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 import time
 from urllib.parse import urlparse
 
@@ -17,17 +18,19 @@ class RateLimiter:
     def __init__(self, rps: float) -> None:
         self.interval = 1.0 / rps if rps and rps > 0 else 0.0
         self._last: dict[str, float] = {}
+        self._lock = threading.Lock()
 
     def wait(self, url: str) -> None:
         if self.interval <= 0:
             return
         host = urlparse(url).netloc
-        now = time.monotonic()
-        last = self._last.get(host, 0.0)
-        delay = self.interval - (now - last)
-        if delay > 0:
-            time.sleep(delay)
-        self._last[host] = time.monotonic()
+        with self._lock:
+            now = time.monotonic()
+            last = self._last.get(host, 0.0)
+            delay = self.interval - (now - last)
+            if delay > 0:
+                time.sleep(delay)
+            self._last[host] = time.monotonic()
 
 
 def looks_like_paywall(status_code: int, body: str) -> bool:
@@ -55,3 +58,9 @@ def html_to_text(html: str) -> str:
         return soup.get_text("\n", strip=True)
     except (ImportError, ValueError):
         return ""
+
+
+def strip_html(value: str) -> str:
+    if not value or "<" not in value:
+        return (value or "").strip()
+    return html_to_text(value)

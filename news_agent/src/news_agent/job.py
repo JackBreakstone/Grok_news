@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import threading
+from pathlib import Path
+
+from news_agent.runner import run_agent
+from news_agent.timeutil import parse_dt
+
+
+def write_status(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="news_agent.job")
+    parser.add_argument("--since", required=True)
+    parser.add_argument("--until", required=True)
+    parser.add_argument("--status", required=True)
+    parser.add_argument("--database", required=True)
+    args = parser.parse_args(argv)
+    status_path = Path(args.status)
+    gate = threading.Lock()
+    state = {
+        "status": "running",
+        "pid": os.getpid(),
+        "done": 0,
+        "total": 0,
+        "source": "",
+        "items": 0,
+        "message": "Открываю реестр источников",
+        "empty": False,
+        "statements": 0,
+        "dropped": 0,
+        "checked": 0,
+        "failed": 0,
+        "markdown": "",
+        "error": "",
+    }
+    write_status(status_path, state)
+
+    def progress(done: int, total: int, source: str, items: int) -> None:
+        with gate:
+            state.update(
+                {
+                    "status": "running",
+                    "done": done,
+                    "total": total,
+                    "source": source,
+                    "items": items,
+                    "message": f"Источник {done} из {total}: {source}. Материалов в периоде: {items}",
+                }
+            )
+            write_status(status_path, state)
+
+    api_key = os.environ.get("NEWS_AGENT_LLM_API_KEY") or os.environ.get("XAI_API_KEY") or ""
+    stats: dict = {}
+    try:
+        review = run_agent(
+            database=args.database,
+            since=parse_dt(args.since),
+            until=parse_dt(args.until),
+            live=True,
+            llm_mode="live" if api_key else "none",
+            api_key=api_key,
+            base_url=os.environ.get("NEWS_AGENT_LLM_BASE_URL") or "https://api.x.ai/v1",
+            model=os.environ.get("NEWS_AGENT_LLM_MODEL") or "grok-4",
+            x_bearer=os.environ.get("NEWS_AGENT_X_BEARER_TOKEN") or "",
+            on_progress=progress,
+            stats=stats,
+            rps=1.0,
+        )
+    except Exception as exc:
+        state.update({"status": "error", "error": str(exc), "message": "Прогон остановился с ошибкой"})
+        write_status(status_path, state)
+        return 1
+    statements = sum(len(group.get("blocks") or []) for group in review.groups) + len(review.additional)
+    state.update(
+        {
+            "status": "done",
+            "empty": review.empty,
+            "statements": statements,
+            "dropped": len(review.dropped),
+            "checked": stats.get("checked", state.get("total", 0)),
+            "failed": stats.get("failed", 0),
+            "items": state.get("items", 0),
+            "markdown": review.markdown,
+            "message": (
+                f"Готово. Источников {stats.get('checked', 0)}, "
+                f"не открылись {stats.get('failed', 0)}, "
+                f"в период попало материалов {state.get('items', 0)}, "
+                f"в файл прошло {statements}."
+            ),
+            "error": "",
+        }
+    )
+    write_status(status_path, state)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

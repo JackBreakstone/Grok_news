@@ -52,16 +52,30 @@ class LiveLLM(MockLLM):
         if (source_lang or "").lower() == "ru":
             return text
         try:
-            payload = self._chat(
-                "Translate the following into Russian. Do not add or drop meaning. "
-                f"Source language: {source_lang}.\n\n{text}"
+            response = httpx.post(
+                f"{self.base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json={
+                    "model": self.model,
+                    "temperature": 0,
+                    "messages": [
+                        {
+                            "role": "system",
+                            "content": "Translate into Russian. Return only the translation, with no notes and no added meaning.",
+                        },
+                        {"role": "user", "content": text},
+                    ],
+                },
+                timeout=self.timeout,
             )
+            response.raise_for_status()
+            content = response.json()["choices"][0]["message"]["content"]
         except (httpx.HTTPError, json.JSONDecodeError, KeyError, ValueError):
             return None
-        translated = payload.get("translation_ru") if isinstance(payload, dict) else None
-        if not isinstance(translated, str) or not translated.strip():
+        cleaned = str(content or "").strip()
+        if not cleaned or cleaned.startswith("{"):
             return None
-        return translated.strip()
+        return cleaned
 
     def extract(self, text: str) -> dict:
         try:

@@ -14,6 +14,8 @@ def parse_public_telegram(html: str, source_name: str, source_url: str, page_url
             continue
         link = node.get("data-post")
         url = f"https://t.me/{link}" if link else page_url
+        time_node = node.select_one("time")
+        published = time_node.get("datetime") if time_node else None
         items.append(
             {
                 "item_id": url,
@@ -22,7 +24,7 @@ def parse_public_telegram(html: str, source_name: str, source_url: str, page_url
                 "url": url,
                 "title": source_name,
                 "text": text_node.get_text("\n", strip=True),
-                "published_at": None,
+                "published_at": published or None,
             }
         )
     return items

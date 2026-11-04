@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
+import threading
+
+_MISSING = object()
 
 
 class RobotsCache:
@@ -9,6 +12,7 @@ class RobotsCache:
         self.user_agent = user_agent
         self.respect = respect
         self._parsers: dict[str, RobotFileParser | None] = {}
+        self._lock = threading.Lock()
 
     def allowed(self, url: str, fetcher=None) -> bool:
         if not self.respect:
@@ -17,7 +21,9 @@ class RobotsCache:
         if not parsed.scheme or not parsed.netloc:
             return False
         origin = f"{parsed.scheme}://{parsed.netloc}"
-        if origin not in self._parsers:
+        with self._lock:
+            cached = self._parsers.get(origin, _MISSING)
+        if cached is _MISSING:
             robots_url = origin + "/robots.txt"
             parser = RobotFileParser()
             parser.set_url(robots_url)
@@ -29,8 +35,11 @@ class RobotsCache:
                     parser.read()
             except (OSError, ValueError):
                 parser = None
-            self._parsers[origin] = parser
-        parser = self._parsers[origin]
+            with self._lock:
+                self._parsers.setdefault(origin, parser)
+                parser = self._parsers[origin]
+        else:
+            parser = cached
         if parser is None:
             return True
         return parser.can_fetch(self.user_agent, url)
