@@ -96,11 +96,14 @@ def main(argv: list[str] | None = None) -> int:
     reprints = int(stats.get("reprints") or 0)
     originals = int(stats.get("originals") or 0)
     youtube = int(stats.get("youtube") or 0)
+    google_hits = int(stats.get("google") or 0)
     search_note = ""
     if reprints:
         search_note = f" Перепечаток {reprints}, первоисточник найден у {originals}."
         if youtube:
             search_note += f" Из них на YouTube: {youtube}."
+        if google_hits:
+            search_note += f" В Google: {google_hits}."
     state.update(
         {
             "status": "done",

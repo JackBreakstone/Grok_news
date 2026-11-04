@@ -357,3 +357,122 @@ def test_youtube_original_needs_the_same_words_in_captions():
     assert draft.transcript_mark is True
     assert draft.original_missing is False
 
+
+def test_google_original_needs_the_same_words_on_the_page():
+    from news_agent.ingestion.html_fetch import RateLimiter
+    from news_agent.ingestion.robots import RobotsCache
+    from news_agent.models import Draft
+    from news_agent.skills.google_search import extract_google_links, find_google_original
+    from news_agent.skills.web_search import seek_originals
+
+    html = (
+        '<a href="/url?q=https://www.elysee.fr/macron&sa=U">elysee</a>'
+        '<a href="https://www.youtube.com/watch?v=abcdefghijk">video</a>'
+        '<a href="https://news.google.com/articles/x">google</a>'
+        '<a href="https://webcache.googleusercontent.com/search?q=cache:x">cache</a>'
+        '<a href="/url?q=https://www.reuters.com/world/europe/story&sa=U">reuters</a>'
+    )
+    assert extract_google_links(html) == [
+        "https://www.elysee.fr/macron",
+        "https://www.reuters.com/world/europe/story",
+    ]
+    speech = "Европа продолжит военную помощь Украине, пока идёт война и пока это нужно Киеву."
+    page = "<html><title>Елисейский дворец</title><body>" + speech + "</body></html>"
+    other = "<html><body>" + ("Совсем другой текст новости. " * 12) + "</body></html>"
+    rss = (
+        '<?xml version="1.0"?><rss version="2.0"><channel>'
+        "<item><title>Макрон</title><link>https://www.elysee.fr/macron</link><description>речь</description></item>"
+        "<item><title>ролик</title><link>https://www.youtube.com/watch?v=abcdefghijk</link>"
+        "<description>видео</description></item>"
+        "</channel></rss>"
+    )
+
+    class Page:
+        def __init__(self, url, text, status_code=200):
+            self.url = url
+            self.text = text
+            self.status_code = status_code
+
+    class Client:
+        def __init__(self, feed: str = "", results: str = ""):
+            self.feed = feed
+            self.results = results
+
+        def get(self, url, **kwargs):
+            if "news.google.com" in url:
+                return Page(url, self.feed or "<html>not a feed</html>")
+            if "google.com/search" in url:
+                return Page(url, self.results or "<html>no links</html>")
+            if url.endswith("/wrong"):
+                return Page(url, other)
+            if "elysee.fr" in url:
+                return Page(url, page)
+            return Page(url, other)
+
+    catalog = load_catalog()
+    draft = Draft(
+        item_id="reprint",
+        source_name="Reuters — мир (RSS нет, только сайт)",
+        source_url="https://www.reuters.com/world/",
+        url="https://www.reuters.com/world/europe/macron-reprint",
+        title="Macron",
+        text=f"Reuters. {speech}",
+        quote=speech,
+        person_name="Эммануэль Макрон",
+        material_hint="A",
+    )
+    robots = RobotsCache("test", respect=False)
+    limiter = RateLimiter(0)
+    client = Client()
+    missed = find_google_original(
+        draft,
+        client=client,
+        robots=robots,
+        limiter=limiter,
+        user_agent="test",
+        catalog=catalog,
+        urls=["https://example.com/wrong", "https://www.youtube.com/watch?v=abcdefghijk", draft.url],
+    )
+    assert missed is None
+    found = find_google_original(
+        draft,
+        client=Client(feed=rss),
+        robots=robots,
+        limiter=limiter,
+        user_agent="test",
+        catalog=catalog,
+    )
+    assert found is not None
+    assert found["url"] == "https://www.elysee.fr/macron"
+    assert found["source_name"] == "Елисейский дворец"
+    assert found["via"] == "google"
+    classic = find_google_original(
+        draft,
+        client=Client(results=html),
+        robots=robots,
+        limiter=limiter,
+        user_agent="test",
+        catalog=catalog,
+    )
+    assert classic is not None
+    assert classic["url"] == "https://www.elysee.fr/macron"
+    stats: dict = {}
+    seek_originals(
+        [draft],
+        catalog,
+        client=client,
+        robots=robots,
+        limiter=limiter,
+        user_agent="test",
+        lookup=lambda item: ["https://example.com/wrong"],
+        google_urls=["https://www.elysee.fr/macron"],
+        youtube_videos=["https://www.youtube.com/watch?v=abcdefghijk"],
+        stats=stats,
+    )
+    assert draft.original_url == "https://www.elysee.fr/macron"
+    assert draft.transcript_mark is False
+    assert draft.original_missing is False
+    assert stats["google"] == 1
+    assert stats.get("youtube", 0) == 0
+
+

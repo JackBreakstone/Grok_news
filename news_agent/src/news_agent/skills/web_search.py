@@ -2,7 +2,9 @@
 
 Hard rule. If a registry source is republishing someone else's words, the agent
 must look for the original page. A hit counts only when the same words are on
-that page. No login, no paywall bypass, and the model may not invent the text.
+that page. The open web is tried first. Google and YouTube are separate skills
+and run only if this search misses. No login, no paywall bypass, and the model
+may not invent the text.
 """
 
 from __future__ import annotations
@@ -15,7 +17,6 @@ import httpx
 
 from news_agent.extraction.quotes import quote_is_substring
 from news_agent.ingestion.collector import _published_from_html, _title_from_html
-from news_agent.ingestion.google_news import search_google_news
 from news_agent.ingestion.html_fetch import html_to_text, looks_like_paywall
 from news_agent.models import Draft
 from news_agent.rules.channels import channel_profile
@@ -75,6 +76,7 @@ def seek_originals(
     stats: dict | None = None,
     lookup=None,
     youtube_videos: list[str] | None = None,
+    google_urls: list[str] | None = None,
 ) -> None:
     """For every reprint, attach the original page or mark that the search failed."""
     reprints = [draft for draft in drafts if is_reprint(draft, catalog)]
@@ -102,6 +104,18 @@ def seek_originals(
                 api_key=api_key,
                 lookup=lookup,
             )
+            if cache[key] is None and (google_urls is not None or lookup is None):
+                if on_note:
+                    on_note(f"Поиск в Google {index} из {len(reprints)}")
+                cache[key] = _on_google(
+                    draft,
+                    catalog,
+                    client=client,
+                    robots=robots,
+                    limiter=limiter,
+                    user_agent=user_agent,
+                    urls=google_urls,
+                )
             if cache[key] is None:
                 if on_note:
                     on_note(f"Поиск на YouTube {index} из {len(reprints)}")
@@ -125,8 +139,24 @@ def seek_originals(
             book["originals"] = int(book.get("originals", 0)) + 1
             if "youtube.com" in draft.original_url or "youtu.be" in draft.original_url:
                 book["youtube"] = int(book.get("youtube", 0)) + 1
+            elif found.get("via") == "google":
+                book["google"] = int(book.get("google", 0)) + 1
         else:
             draft.original_missing = True
+
+
+def _on_google(draft, catalog, *, client, robots, limiter, user_agent, urls):
+    from news_agent.skills.google_search import find_google_original
+
+    return find_google_original(
+        draft,
+        client=client,
+        robots=robots,
+        limiter=limiter,
+        user_agent=user_agent,
+        catalog=catalog,
+        urls=urls,
+    )
 
 
 def _on_youtube(draft, *, client, robots, limiter, user_agent, api_key, videos):
@@ -182,8 +212,6 @@ def _search_one(draft, catalog, *, client, robots, limiter, user_agent, api_key,
                 leads = search_original_urls(api_key, draft)
             except (OSError, ValueError, httpx.HTTPError, KeyError):
                 leads = []
-        if not leads:
-            leads = _google_leads(client, draft)
     fragment = quote_fragment(draft.quote or draft.paraphrase or "")
     checked = 0
     for lead in leads:
@@ -213,26 +241,6 @@ def _search_one(draft, catalog, *, client, robots, limiter, user_agent, api_key,
         name = source.name if source else (_title_from_html(page["html"]) or "Первоисточник")
         return {"url": page["url"], "source_name": name[:180]}
     return None
-
-
-def _google_leads(client, draft: Draft) -> list[str]:
-    speech = quote_fragment(draft.quote or draft.paraphrase or "")
-    speaker = draft.person_name or draft.organ_name or ""
-    if not speech:
-        return []
-    query = f"\"{speech}\" {speaker}".strip()
-    try:
-        hits = search_google_news(client, query)
-    except (OSError, ValueError, httpx.HTTPError):
-        return []
-    urls = []
-    for hit in hits:
-        url = str(hit.get("url") or "")
-        if url and url.rstrip("/") != draft.url.rstrip("/") and url not in urls:
-            urls.append(url)
-        if len(urls) >= 6:
-            break
-    return urls
 
 
 def _open_page(client, robots, limiter, url: str, user_agent: str) -> dict | None:

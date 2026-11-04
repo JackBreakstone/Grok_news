@@ -415,7 +415,7 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
     if draft.original_missing:
         _append(
             notes,
-            "ПЕРВОИСТОЧНИК НЕ НАЙДЕН: поиск в интернете выполнен, открытая страница с этой речью не найдена",
+            "ПЕРВОИСТОЧНИК НЕ НАЙДЕН: поиск в интернете, в Google и на YouTube выполнен, открытая страница с этой речью не найдена",
         )
 
     language = (draft.language or "").lower()
