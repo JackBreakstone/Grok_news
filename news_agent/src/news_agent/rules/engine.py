@@ -514,6 +514,8 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
         _append(notes, f"ПЕРЕСКАЗ: {short_media_name(ref.source_name)}")
     if draft.stitched:
         _append(notes, draft.ref_note)
+    elif draft.ref_note:
+        _append(notes, draft.ref_note)
     if draft.refuted:
         _append(notes, f"ОПРОВЕРГНУТО: {draft.refutation_note or 'источник опровержения указан в отсылках'}")
     if quote_reason and material in {"A", "B"}:

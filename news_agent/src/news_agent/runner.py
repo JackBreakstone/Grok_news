@@ -12,6 +12,7 @@ from news_agent.nlp.live import LiveLLM
 from news_agent.pipeline import merge_statement, resolve_period
 from news_agent.rendering.markdown import prose_is_russian, render_review
 from news_agent.rules.engine import evaluate, find_source, uncertain_on_topic
+from news_agent.rules.reconstruct import reconstruct_quotes
 from news_agent.rules.speech import stitch_threads
 from news_agent.rules.who import is_excluded_country, match_person
 from news_agent.seed import load_catalog
@@ -132,6 +133,7 @@ def run_agent(
     drafts = stitch_threads(drafts)
     if live:
         _seek_originals(drafts, catalog, api_key=api_key, user_agent=user_agent, on_note=on_note, stats=stats)
+    drafts = reconstruct_quotes(drafts, catalog)
     drafts.sort(key=lambda draft: draft.published_at or draft.statement_at or datetime.min.replace(tzinfo=UTC3))
 
     produced: dict[str, object] = {}

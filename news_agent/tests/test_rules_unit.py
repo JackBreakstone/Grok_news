@@ -187,3 +187,85 @@ def test_every_rule_maps_to_an_importable_symbol():
     for rule_id, target in RULES.items():
         assert resolve(target) is not None, rule_id
     assert to_utc3(datetime(2026, 11, 4, 12, 0, tzinfo=timezone.utc)).hour == 15
+
+
+def test_reconstruction_keeps_only_words_that_have_an_address():
+    from news_agent.models import Draft
+    from news_agent.rules.reconstruct import reconstruct_quotes
+    from news_agent.seed import load_catalog
+
+    short = Draft(
+        item_id="short",
+        source_name="Владимир Зеленский",
+        source_url="https://x.com/ZelenskyyUa",
+        url="https://x.com/ZelenskyyUa/status/1",
+        text="Сьогодні знову були удари по енергетиці.",
+        quote="Сьогодні знову були удари по енергетиці.",
+        person_name="Владимир Зеленский",
+        material_hint="A",
+        hierarchy_hint="post",
+        event_key="energy",
+        published_at=datetime(2026, 11, 3, 21, 12, tzinfo=UTC3),
+    )
+    full = Draft(
+        item_id="full",
+        source_name="Президент Украины — все новости (RSS)",
+        source_url="https://www.president.gov.ua/rss/news/all.rss",
+        url="https://www.president.gov.ua/news/energy",
+        text="Сьогодні знову були удари по енергетиці. Потрібні додаткові системи ППО.",
+        quote="Сьогодні знову були удари по енергетиці. Потрібні додаткові системи ППО.",
+        person_name="Владимир Зеленский",
+        material_hint="A",
+        hierarchy_hint="transcript",
+        event_key="energy",
+        published_at=datetime(2026, 11, 3, 22, 10, tzinfo=UTC3),
+    )
+    other_day = full.model_copy(
+        update={
+            "item_id": "next",
+            "quote": "Сьогодні знову були удари по енергетиці. Це вже інший день і інша промова про допомогу.",
+            "text": "Сьогодні знову були удари по енергетиці. Це вже інший день і інша промова про допомогу.",
+            "published_at": datetime(2026, 11, 4, 22, 10, tzinfo=UTC3),
+            "url": "https://www.president.gov.ua/news/next",
+        }
+    )
+    other_event = short.model_copy(
+        update={"item_id": "peace", "event_key": "peace", "url": "https://x.com/ZelenskyyUa/status/2"}
+    )
+    paraphrase = Draft(
+        item_id="retell",
+        source_name="Reuters — мир (RSS нет, только сайт)",
+        source_url="https://www.reuters.com/world/",
+        url="https://www.reuters.com/world/europe/retell",
+        text="Зеленский сказал, что удары продолжились и союзники должны поторопиться с решением.",
+        paraphrase="Зеленский сказал, что удары продолжились и союзники должны поторопиться с решением.",
+        person_name="Владимир Зеленский",
+        material_hint="C",
+        event_key="energy",
+        published_at=datetime(2026, 11, 3, 22, 30, tzinfo=UTC3),
+    )
+    conflict = Draft(
+        item_id="conflict",
+        source_name="Владимир Зеленский",
+        source_url="https://x.com/ZelenskyyUa",
+        url="https://x.com/ZelenskyyUa/status/9",
+        text="Совсем другая формулировка про зерно и порты, без повтора прежней речи.",
+        quote="Совсем другая формулировка про зерно и порты, без повтора прежней речи.",
+        person_name="Владимир Зеленский",
+        material_hint="A",
+        hierarchy_hint="post",
+        event_key="energy",
+        published_at=datetime(2026, 11, 3, 22, 40, tzinfo=UTC3),
+    )
+    result = reconstruct_quotes([short, full, other_day, other_event, paraphrase, conflict], load_catalog())
+    speech = next(item for item in result if item.item_id == "full")
+    assert speech.quote == full.quote
+    assert "ППО" in speech.quote
+    assert any(row["url"] == short.url for row in speech.source_map)
+    assert "[…]" not in (speech.quote or "")
+    assert any(item.item_id == "next" for item in result)
+    assert any(item.item_id == "peace" for item in result)
+    assert any(item.item_id == "retell" and item.material_hint == "C" and not item.quote for item in result)
+    assert any(item.item_id == "conflict" for item in result)
+    assert "Карта:" in (speech.ref_note or "")
+

@@ -1,0 +1,158 @@
+"""Rebuild one event's direct speech from verbatim fragments. Nothing is invented.
+
+A word enters the quote only when it already stands in a collected text.
+Fragments from another event, another day, or a paraphrase are not joined.
+"""
+
+from __future__ import annotations
+
+from news_agent.extraction.quotes import norm_ws, quote_is_substring
+from news_agent.timeutil import UTC3, fmt_ref
+
+
+def reconstruct_quotes(drafts: list, catalog) -> list:
+    groups: dict[tuple, list] = {}
+    loose: list = []
+    for draft in drafts:
+        key = _group_key(draft)
+        if key is None:
+            _remember(draft, [draft])
+            loose.append(draft)
+        else:
+            groups.setdefault(key, []).append(draft)
+    merged: list = []
+    for members in groups.values():
+        merged.extend(_reconcile(members, catalog))
+    return loose + merged
+
+
+def _group_key(draft) -> tuple | None:
+    """STOP-2: without an event, the fragment stays alone."""
+    event = (draft.event_key or "").strip()
+    who = (draft.person_name or draft.organ_name or "").strip().lower()
+    if not event or not who:
+        return None
+    return who, event
+
+
+def _reconcile(members: list, catalog) -> list:
+    by_day: dict = {}
+    for draft in members:
+        by_day.setdefault(_day(draft), []).append(draft)
+    output: list = []
+    for cluster in by_day.values():
+        output.extend(_one_cluster(cluster, catalog))
+    return output
+
+
+def _one_cluster(cluster: list, catalog) -> list:
+    quotes = []
+    rest = []
+    for draft in cluster:
+        hint = (draft.material_hint or "").upper()
+        speech = draft.quote or ""
+        if hint == "C" or not speech or not quote_is_substring(speech, draft.text or ""):
+            _remember(draft, [draft])
+            rest.append(draft)
+            continue
+        quotes.append(draft)
+    if len(quotes) <= 1:
+        for draft in quotes:
+            _remember(draft, [draft])
+        return quotes + rest
+
+    base = min(quotes, key=lambda item: (_rank(item, catalog), -len(item.quote or "")))
+    nested = [base]
+    for other in quotes:
+        if other is base:
+            continue
+        contains_base = quote_is_substring(base.quote, other.quote)
+        inside_base = quote_is_substring(other.quote, base.quote)
+        if contains_base and len(other.quote or "") > len(base.quote or "") and quote_is_substring(other.quote, other.text or ""):
+            base.quote = other.quote
+            if not quote_is_substring(base.quote, base.text or ""):
+                base.quote_valid = True
+                base.stitched = True
+                base.text = (base.text or "") + "\n\n" + (other.text or "")
+            nested.append(other)
+        elif inside_base or contains_base:
+            nested.append(other)
+        else:
+            _remember(other, [other])
+    _remember(base, nested)
+    for other in nested:
+        if other is not base and not other.source_map:
+            _remember(other, [other])
+    return quotes + rest
+
+
+def _remember(draft, parts: list) -> None:
+    rows = []
+    seen = set()
+    for part in parts:
+        speech = (part.quote or "").strip()
+        if not speech or not quote_is_substring(speech, part.text or draft.text or ""):
+            continue
+        key = (speech, part.url)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(_row(part, speech))
+    if not rows and (draft.quote or "").strip() and quote_is_substring(draft.quote, draft.text or ""):
+        rows.append(_row(draft, draft.quote.strip()))
+    draft.source_map = rows
+    for row in rows:
+        line = _line(row)
+        if line and line not in (draft.ref_note or ""):
+            draft.ref_note = (draft.ref_note + "; " if draft.ref_note else "") + line
+
+
+def _row(draft, speech: str) -> dict:
+    hint = (draft.material_hint or "A").upper()
+    kind = hint if hint in {"A", "B", "C"} else "A"
+    return {
+        "fragment": norm_ws(speech),
+        "source": draft.source_name or "источник",
+        "type": kind,
+        "time": fmt_ref(draft.statement_at or draft.published_at),
+        "url": draft.url or "",
+    }
+
+
+def _line(row: dict) -> str:
+    fragment = row["fragment"]
+    if len(fragment) > 180:
+        fragment = fragment[:177].rstrip() + "…"
+    return f"Карта: «{fragment}» — {row['source']}, тип {row['type']}, {row['time']}, {row['url']}"
+
+
+def _day(draft):
+    moment = draft.statement_at or draft.published_at
+    if moment is None:
+        return None
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(UTC3)
+    return moment.date()
+
+
+def _rank(draft, catalog) -> int:
+    from news_agent.rules.channels import channel_profile
+    from news_agent.rules.engine import find_source
+
+    hint = (draft.hierarchy_hint or "").lower()
+    if hint == "transcript" or draft.original_url:
+        return 1
+    if draft.transcript_mark or hint == "video":
+        return 2
+    source = find_source(catalog, draft)
+    profile = channel_profile(source, draft.hierarchy_hint, draft.url)
+    material = (draft.material_hint or "").upper()
+    if profile.get("is_official_site"):
+        return 1
+    if material == "B":
+        return 4
+    if material == "C":
+        return 6
+    if profile.get("is_social"):
+        return 3
+    return 5

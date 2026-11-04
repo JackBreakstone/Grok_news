@@ -121,6 +121,7 @@ class Draft(BaseModel):
     stitched: bool = False
     stitch_parts: list[str] = Field(default_factory=list)
     sibling_refs: list[dict] = Field(default_factory=list)
+    source_map: list[dict] = Field(default_factory=list)
     acting: bool = False
     forbidden: bool = False
     original_url: str = ""

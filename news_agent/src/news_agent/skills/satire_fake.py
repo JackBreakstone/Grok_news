@@ -33,11 +33,11 @@ _FRESH = r"(?:срочно|только что|\bbreaking\b|\bjust in\b|\bsoeben
 
 
 class Verdict:
-    def __init__(self, kind: str, line: str = "", signs: list[str] | None = None) -> None:
+    def __init__(self, kind: str, line: str = "", signs: list[str] | None = None, source_missing: bool = False) -> None:
         self.kind = kind
         self.line = line
         self.signs = signs or []
-        self.exclude = kind != "ПОДЛИННО"
+        self.exclude = kind in {"САТИРА", "ФЕЙК"} or (kind == "НЕ ПОДТВЕРЖДЕНО" and source_missing)
 
 
 def assess_authenticity(draft, catalog, drafts: list | None = None) -> Verdict:
@@ -79,8 +79,14 @@ def assess_authenticity(draft, catalog, drafts: list | None = None) -> Verdict:
             "НЕ ПОДТВЕРЖДЕНО",
             f"{title} — НЕ ПОДТВЕРЖДЕНО: первоисточник не найден{where} ({url})",
             signs,
+            source_missing=source is None,
         )
-    return Verdict("НЕ ПОДТВЕРЖДЕНО", f"{title} — НЕ ПОДТВЕРЖДЕНО: {signs[0]} ({url})", signs)
+    return Verdict(
+        "НЕ ПОДТВЕРЖДЕНО",
+        f"{title} — НЕ ПОДТВЕРЖДЕНО: {signs[0]} ({url})",
+        signs,
+        source_missing=source is None,
+    )
 
 
 def banned_before_check(draft, source, catalog) -> bool:
