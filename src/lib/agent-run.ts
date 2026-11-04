@@ -18,6 +18,8 @@ type RunStatus = {
   failed: number;
   markdown: string;
   error: string;
+  since?: string;
+  until?: string;
 };
 
 function period(input: unknown): { since: string; until: string } {
@@ -37,6 +39,29 @@ function period(input: unknown): { since: string; until: string } {
 
 function isRunId(id: string): boolean {
   return /^[a-f0-9]{16}$/.test(id);
+}
+
+async function loadStatus(id: string): Promise<RunStatus> {
+  const { existsSync, readFileSync } = await import("node:fs");
+  const path = await import("node:path");
+  const raw = JSON.parse(readFileSync(path.join(RUNS, `${id}.json`), "utf8")) as RunStatus;
+  raw.id = id;
+  if (raw.pid) {
+    try {
+      const parts = readFileSync(`/proc/${raw.pid}/cmdline`, "utf8").split("\0");
+      const sinceAt = parts.indexOf("--since");
+      const untilAt = parts.indexOf("--until");
+      if (!raw.since && sinceAt >= 0) raw.since = (parts[sinceAt + 1] || "").slice(0, 16);
+      if (!raw.until && untilAt >= 0) raw.until = (parts[untilAt + 1] || "").slice(0, 16);
+    } catch {
+      // The process has already exited. The status file is enough.
+    }
+  }
+  if (raw.status === "running" && raw.pid && !existsSync(`/proc/${raw.pid}`)) {
+    raw.status = "error";
+    raw.error = raw.error || "Прогон оборвался до записи файла.";
+  }
+  return raw;
 }
 
 function childEnv(): NodeJS.ProcessEnv {
@@ -120,15 +145,16 @@ export const readAgentRun = createServerFn({ method: "POST" })
     if (!isRunId(id)) throw new Error("Неизвестный прогон");
     return { id };
   })
-  .handler(async ({ data }): Promise<RunStatus> => {
+  .handler(async ({ data }): Promise<RunStatus> => loadStatus(data.id));
+
+export const readCurrentAgentRun = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => input)
+  .handler(async (): Promise<RunStatus | null> => {
     const { existsSync, readFileSync } = await import("node:fs");
     const path = await import("node:path");
-    const file = path.join(RUNS, `${data.id}.json`);
-    const raw = JSON.parse(readFileSync(file, "utf8")) as RunStatus;
-    raw.id = data.id;
-    if (raw.status === "running" && raw.pid && !existsSync(`/proc/${raw.pid}`)) {
-      raw.status = "error";
-      raw.error = raw.error || "Прогон оборвался до записи файла.";
-    }
-    return raw;
+    const currentPath = path.join(RUNS, "current");
+    if (!existsSync(currentPath)) return null;
+    const id = readFileSync(currentPath, "utf8").trim();
+    if (!isRunId(id) || !existsSync(path.join(RUNS, `${id}.json`))) return null;
+    return loadStatus(id);
   });

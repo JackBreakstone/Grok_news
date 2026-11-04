@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
 import reviewJson from "@/data/review.json";
-import { readAgentRun, startAgentRun } from "@/lib/agent-run";
+import { readAgentRun, readCurrentAgentRun, startAgentRun } from "@/lib/agent-run";
 
 type Block = {
   anchor: string;
@@ -146,14 +146,98 @@ export function Desk() {
   const [statusLine, setStatusLine] = useState("Ожидание запуска. Внизу — учебный пример, не живой обзор.");
   const [failed, setFailed] = useState(false);
   const pollRef = useRef<number | null>(null);
+  const sinceRef = useRef(since);
+  const untilRef = useRef(until);
+  sinceRef.current = since;
+  untilRef.current = until;
+
+  function stopPolling() {
+    if (pollRef.current) window.clearInterval(pollRef.current);
+    pollRef.current = null;
+  }
+
+  function showFinished(id: string, status: Awaited<ReturnType<typeof readAgentRun>>) {
+    stopPolling();
+    setRunning(false);
+    if (status.status === "error") {
+      setFailed(true);
+      setStatusLine(status.error || status.message || "Прогон остановился с ошибкой");
+      return;
+    }
+    const runSince = (status.since || sinceRef.current).slice(0, 16);
+    const runUntil = (status.until || untilRef.current).slice(0, 16);
+    const next: Generated = {
+      id,
+      name: fileName(runUntil),
+      since: runSince,
+      until: runUntil,
+      markdown: status.markdown || "",
+      empty: status.empty,
+    };
+    setFiles((current) => [next, ...current.filter((file) => file.id !== next.id)]);
+    setSelectedId(next.id);
+    setPreviousEnd(runUntil);
+    setPreset("prev");
+    setStatusLine(status.message || `Готово: ${next.name}`);
+    document.getElementById("file-view")?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+  }
+
+  function watch(id: string) {
+    stopPolling();
+    let misses = 0;
+    const tick = () => {
+      void readAgentRun({ data: { id } })
+        .then((status) => {
+          misses = 0;
+          if (status.status === "running") {
+            setRunning(true);
+            setFailed(false);
+            setStatusLine(status.message || "Идёт просмотр источников…");
+            return;
+          }
+          showFinished(id, status);
+        })
+        .catch(() => {
+          misses += 1;
+          if (misses >= 4) {
+            stopPolling();
+            setRunning(false);
+            setFailed(true);
+            setStatusLine("Не удалось прочитать статус прогона");
+          }
+        });
+    };
+    tick();
+    pollRef.current = window.setInterval(tick, 2000);
+  }
 
   useEffect(() => {
+    let alive = true;
     const end = nowWall();
     setUntil(end);
     setSince(addHours(end, -24));
+    void readCurrentAgentRun({ data: {} }).then((status) => {
+      if (!alive || !status) return;
+      if (status.since) setSince(status.since.slice(0, 16));
+      if (status.until) setUntil(status.until.slice(0, 16));
+      if (status.status === "running") {
+        setRunning(true);
+        setFailed(false);
+        setStatusLine(status.message || "Идёт отбор…");
+        watch(status.id);
+        return;
+      }
+      if (status.status === "done" && status.markdown) showFinished(status.id, status);
+    });
     return () => {
-      if (pollRef.current) window.clearInterval(pollRef.current);
+      alive = false;
+      stopPolling();
     };
+    // Resume once. Later clicks use launch().
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selected = files.find((file) => file.id === selectedId) ?? files[0];
@@ -173,53 +257,8 @@ export function Desk() {
     setRunning(true);
     setFailed(false);
     setStatusLine("Запускаю просмотр реестра…");
-    if (pollRef.current) window.clearInterval(pollRef.current);
     void startAgentRun({ data: { since, until } })
-      .then((started) => {
-        const tick = () => {
-          void readAgentRun({ data: { id: started.id } })
-            .then((status) => {
-              if (status.status === "running") {
-                setStatusLine(status.message || "Идёт просмотр источников…");
-                return;
-              }
-              if (pollRef.current) window.clearInterval(pollRef.current);
-              pollRef.current = null;
-              setRunning(false);
-              if (status.status === "error") {
-                setFailed(true);
-                setStatusLine(status.error || status.message || "Прогон остановился с ошибкой");
-                return;
-              }
-              const next: Generated = {
-                id: started.id,
-                name: fileName(until),
-                since,
-                until,
-                markdown: status.markdown || "",
-                empty: status.empty,
-              };
-              setFiles((current) => [next, ...current.filter((file) => file.id !== next.id)]);
-              setSelectedId(next.id);
-              setPreviousEnd(until);
-              setPreset("prev");
-              setStatusLine(status.message || `Готово: ${next.name}`);
-              document.getElementById("file-view")?.scrollIntoView({
-                behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-                block: "start",
-              });
-            })
-            .catch((error: unknown) => {
-              if (pollRef.current) window.clearInterval(pollRef.current);
-              pollRef.current = null;
-              setRunning(false);
-              setFailed(true);
-              setStatusLine(error instanceof Error ? error.message : "Не удалось прочитать статус прогона");
-            });
-        };
-        tick();
-        pollRef.current = window.setInterval(tick, 2000);
-      })
+      .then((started) => watch(started.id))
       .catch((error: unknown) => {
         setRunning(false);
         setFailed(true);
