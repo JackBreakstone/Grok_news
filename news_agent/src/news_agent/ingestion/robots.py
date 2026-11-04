@@ -33,7 +33,7 @@ class RobotsCache:
                     parser.parse((text or "").splitlines())
                 else:
                     parser.read()
-            except (OSError, ValueError):
+            except Exception:
                 parser = None
             with self._lock:
                 self._parsers.setdefault(origin, parser)

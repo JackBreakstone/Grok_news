@@ -91,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     reasons = Counter(line.split(": ", 1)[-1] for line in review.dropped)
     top = ", ".join(f"{name} ({count})" for name, count in reasons.most_common(4))
     statements = sum(len(group.get("blocks") or []) for group in review.groups) + len(review.additional)
+    names = stats.get("failed_names") or []
+    failed_list = f" Не открылись: {'; '.join(names)}." if names else ""
     state.update(
         {
             "status": "done",
@@ -106,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"не открылись {stats.get('failed', 0)}, "
                 f"материалов {state.get('items', 0)}, "
                 f"в файл прошло {statements}."
+                + failed_list
                 + (f" Отсеяно: {top}." if top else "")
             ),
             "error": "",

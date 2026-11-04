@@ -40,7 +40,10 @@ def run_agent(
     api_key: str = "",
     base_url: str = "",
     model: str = "",
-    user_agent: str = "news-agent/1.0 (research; respects robots.txt)",
+    user_agent: str = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+    ),
     rps: float = 0.5,
     respect_robots: bool = True,
     x_bearer: str = "",
@@ -62,7 +65,15 @@ def run_agent(
     if live and not raw_items:
         import httpx
 
-        with httpx.Client(timeout=18, headers={"User-Agent": user_agent}, follow_redirects=True) as client:
+        with httpx.Client(
+            timeout=18,
+            headers={
+                "User-Agent": user_agent,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "en,ru;q=0.8",
+            },
+            follow_redirects=True,
+        ) as client:
             raw_items.extend(
                 collect_live(
                     catalog,

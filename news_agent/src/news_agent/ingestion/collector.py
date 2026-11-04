@@ -7,6 +7,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
+import httpx
+
 from news_agent.ingestion.google_news import recover_open_copy
 from news_agent.ingestion.html_fetch import RateLimiter, html_to_text, looks_like_paywall, strip_html
 from news_agent.ingestion.robots import RobotsCache
@@ -46,6 +48,17 @@ def x_handle(source: SourceRecord) -> str:
     if not handle or handle.lower() in {"home", "share", "intent", "i", "search"}:
         return ""
     return handle
+
+
+def _note_failure(book: dict, name: str, exc: BaseException) -> None:
+    with _FAIL_LOCK:
+        book["failed"] = int(book.get("failed", 0)) + 1
+        names = book.setdefault("failed_names", [])
+        if len(names) < 12:
+            names.append(f"{name}: {type(exc).__name__}")
+
+
+_FAIL_LOCK = threading.Lock()
 
 
 def _in_window(published, since, until) -> bool:
@@ -111,12 +124,9 @@ def collect_live(
     def one_web(source: SourceRecord) -> None:
         try:
             batch = _collect_web(source, client, robots, limiter, limit, since, until, book, user_agent)
-        except Exception:
+        except Exception as exc:
             batch = []
-            book["failed"] = int(book.get("failed", 0)) + 1
-            names = book.setdefault("failed_names", [])
-            if len(names) < 12:
-                names.append(source.name)
+            _note_failure(book, source.name, exc)
         mark(source.name, batch)
 
     def run_x() -> None:
@@ -127,9 +137,9 @@ def collect_live(
                 handles = [x_handle(source) for source in group]
                 try:
                     posts = posts_for_handles(x_api_key, client, handles, since, until)
-                except Exception:
+                except Exception as exc:
                     posts = []
-                    book["failed"] = int(book.get("failed", 0)) + 1
+                    _note_failure(book, "X: " + ", ".join(handles), exc)
                 for post in posts:
                     found.setdefault(post["handle"].lower(), []).append(post)
                 for source in group:
@@ -142,8 +152,9 @@ def collect_live(
                     limiter.wait(source.url)
                     posts = fetch_x_posts(x_handle(source), x_bearer, client)
                     batch = _decorate_posts(posts, source, limit)
-                except Exception:
-                    book["failed"] = int(book.get("failed", 0)) + 1
+                except Exception as exc:
+                    batch = []
+                    _note_failure(book, source.name, exc)
             mark(source.name, batch)
 
     workers = 6 if len(web_sources) > 1 else 1
@@ -181,7 +192,7 @@ def _collect_web(source, client, robots, limiter, limit, since, until, stats, us
     if not _registry_feed_allowed(robots, target, client):
         return []
     limiter.wait(target)
-    response = client.get(target, headers={"User-Agent": user_agent}, follow_redirects=True)
+    response = _get_retry(client, target, user_agent)
     body = response.text
     final_url = str(response.url)
     if looks_like_paywall(response.status_code, body):
@@ -269,7 +280,7 @@ def _fetch_article(item, client, robots, limiter, stats, user_agent) -> dict | N
     limiter.wait(url)
     try:
         response = client.get(url, headers={"User-Agent": user_agent}, follow_redirects=True)
-    except (OSError, ValueError):
+    except (OSError, ValueError, httpx.HTTPError):
         return item if len(item.get("text") or "") >= 40 else None
     if looks_like_paywall(response.status_code, response.text):
         recovered = recover_open_copy(client, robots, limiter, item, stats)
@@ -291,7 +302,7 @@ def _linked_articles(html, page_url, source, client, robots, limiter, limit, sin
         limiter.wait(link)
         try:
             response = client.get(link, headers={"User-Agent": user_agent}, follow_redirects=True)
-        except (OSError, ValueError):
+        except (OSError, ValueError, httpx.HTTPError):
             continue
         published = _published_from_html(response.text)
         if looks_like_paywall(response.status_code, response.text):
@@ -395,6 +406,18 @@ def _body_is_feed(body: str) -> bool:
     return sample.startswith("<?xml") or sample.startswith("<rss") or "<rss" in sample or "<feed" in sample
 
 
+def _get_retry(client, url: str, user_agent: str):
+    last = None
+    for _ in range(2):
+        try:
+            return client.get(url, headers={"User-Agent": user_agent}, follow_redirects=True)
+        except httpx.HTTPError as exc:
+            last = exc
+    raise last
+
+
 def _get_text(client, url: str) -> str:
+    response = client.get(url, follow_redirects=True)
+    return response.text
     response = client.get(url, follow_redirects=True)
     return response.text
