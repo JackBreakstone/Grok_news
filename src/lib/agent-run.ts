@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { searchArchiveFiles } from "@/lib/archive-search";
 
 const RUNS = "/workspace/news_agent/data/runs";
 
@@ -227,27 +226,6 @@ export const listReviews = createServerFn({ method: "POST" })
       return right.mtime - left.mtime;
     });
     return items.map(({ mtime: _mtime, ...item }) => item);
-  });
-
-export const searchArchive = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => {
-    const query = ((input as { query?: string } | null)?.query || "").trim();
-    if (!query) throw new Error("Введите слова для поиска");
-    return { query };
-  })
-  .handler(async ({ data }) => {
-    const { existsSync, readdirSync, readFileSync } = await import("node:fs");
-    const path = await import("node:path");
-    if (!existsSync(REVIEWS)) return searchArchiveFiles([], data.query);
-    const files = readdirSync(REVIEWS)
-      .filter((name) => name.endsWith(".md"))
-      .map((name) => {
-        const markdown = readFileSync(path.join(REVIEWS, name), "utf8");
-        const id = name.slice(0, -3);
-        const until = periodFromMarkdown(markdown)?.until || "";
-        return { name: storedName(id, markdown, until), markdown };
-      });
-    return searchArchiveFiles(files, data.query);
   });
 
 export const readAgentRun = createServerFn({ method: "POST" })

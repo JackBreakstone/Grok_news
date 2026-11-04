@@ -1,10 +1,51 @@
-export type ArchiveHit = {
-  markdown: string;
-  count: number;
-  words: string[];
+export type ArchiveFile = {
+  id: string;
+  name: string;
 };
 
-function fold(value: string) {
+const ENDINGS = [
+  "иями",
+  "ами",
+  "ями",
+  "ого",
+  "ему",
+  "ому",
+  "ыми",
+  "ими",
+  "ах",
+  "ях",
+  "ом",
+  "ем",
+  "ой",
+  "ей",
+  "ий",
+  "ый",
+  "ая",
+  "яя",
+  "ое",
+  "ее",
+  "ую",
+  "юю",
+  "ые",
+  "ие",
+  "ов",
+  "ев",
+  "ам",
+  "ям",
+  "ии",
+  "ия",
+  "а",
+  "я",
+  "у",
+  "ю",
+  "е",
+  "о",
+  "ы",
+  "и",
+  "ь",
+];
+
+export function fold(value: string) {
   return value.toLowerCase().replace(/ё/g, "е");
 }
 
@@ -19,55 +60,52 @@ export function queryWords(query: string) {
   return words;
 }
 
-function hasWord(folded: string, word: string) {
-  const stem = word.length >= 4 ? word.slice(0, Math.min(5, word.length)) : word;
-  const body = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const rest = word.length >= 4 ? "[\\p{L}\\p{N}]*" : "";
-  return new RegExp(`(?<![\\p{L}\\p{N}])${body}${rest}(?![\\p{L}\\p{N}])`, "u").test(folded);
-}
-
-function hasAll(text: string, words: string[]) {
-  const folded = fold(text);
-  return words.every((word) => hasWord(folded, word));
-}
-
-function blocksOf(markdown: string) {
-  if (markdown.startsWith("**Стенограмма")) {
-    return markdown
-      .split(/\n{2,}/)
-      .map((part) => part.trim())
-      .filter((part) => part.length > 40);
-  }
-  return markdown
-    .split(/\n(?=### )/)
-    .map((part) => part.trim())
-    .filter((part) => part.startsWith("### "));
-}
-
-export function searchArchiveFiles(
-  files: { name: string; markdown: string }[],
-  query: string,
-  limit = 40,
-): ArchiveHit {
-  const words = queryWords(query);
-  if (!words.length) return { markdown: "", count: 0, words: [] };
-  const parts: string[] = [`# Найдено в архиве`, "", `Запрос: ${query.trim()}`, ""];
-  let count = 0;
-  for (const file of files) {
-    const hits = blocksOf(file.markdown).filter((block) => hasAll(block, words));
-    if (!hits.length) continue;
-    parts.push(`## ${file.name}`, "");
-    for (const hit of hits) {
-      if (count >= limit) {
-        parts.push("Показаны первые 40 фрагментов.", "");
-        return { markdown: parts.join("\n"), count, words };
-      }
-      parts.push(hit, "");
-      count += 1;
+export function stemOf(word: string) {
+  const folded = fold(word);
+  for (const ending of ENDINGS) {
+    if (folded.endsWith(ending) && folded.length - ending.length >= 3) {
+      return folded.slice(0, -ending.length);
     }
   }
-  if (!count) {
-    return { markdown: `# Найдено в архиве\n\nПо запросу «${query.trim()}» фрагментов нет.\n`, count: 0, words };
-  }
-  return { markdown: parts.join("\n"), count, words };
+  return folded;
+}
+
+export function wordPattern(words: string[]) {
+  const body = words
+    .map((word) => {
+      const stem = stemOf(word);
+      const letters = [...stem]
+        .map((ch) => (ch === "е" ? "[её]" : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+        .join("");
+      return stem.length >= 3 ? `${letters}[\\p{L}\\p{N}]*` : letters;
+    })
+    .filter(Boolean);
+  if (!body.length) return null;
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${body.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+}
+
+export function reviewHasWords(markdown: string, words: string[]) {
+  if (!words.length) return false;
+  const pattern = wordPattern(words);
+  if (!pattern) return false;
+  const folded = fold(markdown);
+  return words.every((word) => {
+    const one = wordPattern([word]);
+    return one ? one.test(folded) : false;
+  });
+}
+
+export function matchingReviews(
+  files: { id: string; name: string; markdown: string; sample?: boolean; transcript?: boolean }[],
+  query: string,
+) {
+  const words = queryWords(query);
+  const hits = files.filter(
+    (file) =>
+      !file.sample &&
+      !file.transcript &&
+      file.markdown.startsWith("# Обзор") &&
+      reviewHasWords(file.markdown, words),
+  );
+  return { words, files: hits.map((file) => ({ id: file.id, name: file.name })) };
 }

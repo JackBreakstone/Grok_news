@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import reviewJson from "@/data/review.json";
-import { listReviews, readAgentRun, readCurrentAgentRun, readTranscript, searchArchive, startAgentRun, startTranscript, type StoredReview } from "@/lib/agent-run";
+import { listReviews, readAgentRun, readCurrentAgentRun, readTranscript, startAgentRun, startTranscript, type StoredReview } from "@/lib/agent-run";
+import { matchingReviews, wordPattern } from "@/lib/archive-search";
 
 type Block = {
   anchor: string;
@@ -205,6 +206,9 @@ export function Desk() {
   const [transcriptLine, setTranscriptLine] = useState("");
   const [archiveQuery, setArchiveQuery] = useState("");
   const [archiveLine, setArchiveLine] = useState("");
+  const [archiveHits, setArchiveHits] = useState<Generated[]>([]);
+  const [archivePick, setArchivePick] = useState("");
+  const [archiveMarks, setArchiveMarks] = useState<string[]>([]);
   const transcriptPoll = useRef<number | null>(null);
   const pollRef = useRef<number | null>(null);
   const sinceRef = useRef(since);
@@ -397,35 +401,31 @@ export function Desk() {
       });
   }
 
+  function openArchive(id: string) {
+    setArchivePick(id);
+    setSelectedId(id);
+    document.getElementById("file-view")?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
+  }
+
   function searchStored() {
     const query = archiveQuery.trim();
     if (!query) {
       setArchiveLine("Введите слова для поиска");
+      setArchiveHits([]);
+      setArchivePick("");
+      setArchiveMarks([]);
       return;
     }
-    setArchiveLine("Ищу в архиве…");
-    void searchArchive({ data: { query } })
-      .then((found) => {
-        const file: Generated = {
-          id: "search-current",
-          name: found.count ? `архив: ${query}` : "архив: ничего не найдено",
-          since: "",
-          until: "",
-          markdown: found.markdown,
-          empty: found.count === 0,
-          marks: found.words,
-        };
-        setFiles((current) => [file, ...current.filter((item) => item.id !== file.id)]);
-        setSelectedId(file.id);
-        setArchiveLine(found.count ? `Найдено фрагментов: ${found.count}` : "Ничего не найдено");
-        document.getElementById("file-view")?.scrollIntoView({
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-          block: "start",
-        });
-      })
-      .catch((error: unknown) => {
-        setArchiveLine(error instanceof Error ? error.message : "Не удалось прочитать архив");
-      });
+    const found = matchingReviews(files, query);
+    const hits = files.filter((file) => found.files.some((item) => item.id === file.id));
+    setArchiveMarks(found.words);
+    setArchiveHits(hits);
+    setArchiveLine(hits.length ? `Найдено обзоров: ${hits.length}` : "Ничего не найдено");
+    if (hits[0]) openArchive(hits[0].id);
+    else setArchivePick("");
   }
 
   function launch() {
@@ -562,6 +562,26 @@ export function Desk() {
             Найти в архиве
           </button>
           {archiveLine ? <p className="mt-3 text-sm text-ink">{archiveLine}</p> : null}
+          {archiveHits.length ? (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-sheet px-3 py-2">
+              <span className="shrink-0 text-xs font-semibold tracking-wide text-muted">ФАЙЛ</span>
+              <div className="relative min-w-0 flex-1">
+                <select
+                  className="w-full appearance-none bg-transparent py-2 pr-8 text-sm outline-none"
+                  value={archivePick}
+                  aria-label="Найденные обзоры"
+                  onChange={(event) => openArchive(event.target.value)}
+                >
+                  {archiveHits.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 right-0 h-4 w-4 -translate-y-1/2 text-muted" />
+              </div>
+            </div>
+          ) : null}
         </section>
         </div>
         </div>
@@ -571,6 +591,7 @@ export function Desk() {
           selectedId={selectedId}
           onSelect={setSelectedId}
           file={selected}
+          marks={archiveHits.some((item) => item.id === selected.id) ? archiveMarks : []}
         />
       </main>
     </div>
@@ -655,11 +676,13 @@ function FileWindow({
   selectedId,
   onSelect,
   file,
+  marks,
 }: {
   files: Generated[];
   selectedId: string;
   onSelect: (id: string) => void;
   file: Generated;
+  marks: string[];
 }) {
   return (
     <section id="file-view" className="panel-shadow rounded-card bg-card px-3 py-4 sm:px-5">
@@ -714,8 +737,8 @@ function FileWindow({
         </p>
       </div>
       <p className="px-1 pt-1 text-xs text-muted">
-        {file.marks?.length
-          ? "Фрагменты из сохранённых обзоров и стенограмм. Найденные слова выделены жёлтым. Это не новый обзор."
+        {marks.length
+          ? "Этот обзор из архива. Найденные слова выделены жёлтым во всех падежах."
           : file.transcript
           ? "Стенограмма по субтитрам YouTube. Роли стоят только там, где говорящий назван. Своих слов в тексте нет."
           : file.sample
@@ -724,7 +747,7 @@ function FileWindow({
       </p>
 
       <div className="mt-3 max-h-[70vh] overflow-y-auto rounded-2xl border border-line bg-sheet">
-        <MarkdownDoc source={file.markdown} marks={file.marks || []} />
+        <MarkdownDoc source={file.markdown} marks={marks} />
       </div>
     </section>
   );
@@ -868,20 +891,6 @@ function renderMarkdown(source: string, marks: string[] = []): ReactNode[] {
     key += 1;
   }
   return nodes;
-}
-
-function wordPattern(marks: string[]) {
-  const body = marks
-    .map((word) => {
-      const stem = word.length >= 4 ? word.slice(0, Math.min(5, word.length)) : word;
-      const letters = [...stem]
-        .map((ch) => (ch === "е" ? "[её]" : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
-        .join("");
-      return word.length >= 4 ? `${letters}[\\p{L}\\p{N}]*` : letters;
-    })
-    .filter(Boolean);
-  if (!body.length) return null;
-  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${body.join("|")})(?![\\p{L}\\p{N}])`, "giu");
 }
 
 function paint(text: string, marks: string[]) {
