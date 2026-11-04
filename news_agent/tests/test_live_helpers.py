@@ -145,3 +145,101 @@ def test_zelensky_post_url_resolves_the_telegram_channel():
     x_source = find_source(catalog, x_draft)
     assert x_source is not None
     assert "ZelenskyyUa" in x_source.url
+
+
+def test_web_urls_skip_social_and_keep_citations():
+    from news_agent.skills.web_search import extract_web_urls
+
+    payload = {
+        "citations": [
+            "https://www.reuters.com/world/europe/story",
+            "https://x.com/someone/status/1",
+        ],
+        "output": [{"type": "message", "content": [{"text": "see https://example.com/open-copy"}]}],
+    }
+    urls = extract_web_urls(payload)
+    assert urls[0] == "https://www.reuters.com/world/europe/story"
+    assert "https://example.com/open-copy" in urls
+    assert all("x.com" not in url for url in urls)
+
+
+def test_open_page_outside_registry_is_marked_for_context():
+    from datetime import datetime
+
+    from news_agent.ingestion.html_fetch import RateLimiter
+    from news_agent.ingestion.robots import RobotsCache
+    from news_agent.skills.web_search import run_internet_search
+    from news_agent.timeutil import UTC3
+
+    class Page:
+        def __init__(self, url, text, status_code=200):
+            self.url = url
+            self.text = text
+            self.status_code = status_code
+
+    class Client:
+        def get(self, url, **kwargs):
+            if "closed" in url:
+                return Page(url, "subscribe to continue", 402)
+            body = "<html><head><title>Удар по Киеву</title></head><body>" + (
+                "Россия нанесла ракетный удар по Киеву. " * 30
+            ) + "</body></html>"
+            return Page(url, body)
+
+    catalog = load_catalog()
+    items = run_internet_search(
+        client=Client(),
+        robots=RobotsCache("test", respect=False),
+        limiter=RateLimiter(0),
+        catalog=catalog,
+        since=datetime(2026, 11, 4, 15, tzinfo=UTC3),
+        until=datetime(2026, 11, 4, 18, tzinfo=UTC3),
+        user_agent="test",
+        known_urls={"https://example.com/already"},
+        urls=["https://example.com/already", "https://example.com/closed", "https://example.com/kyiv-strike"],
+    )
+    assert len(items) == 1
+    assert items[0]["url"] == "https://example.com/kyiv-strike"
+    assert items[0]["web_context"] is True
+    assert items[0]["source_name"] == "Поиск в интернете"
+    assert items[0]["analysis"]["ref_note"] == "найдено поиском в интернете"
+
+
+def test_web_context_outside_registry_stays_out_of_the_main_file():
+    from datetime import datetime
+
+    from news_agent.models import Draft
+    from news_agent.rules.engine import evaluate, forbidden_source
+    from news_agent.timeutil import UTC3
+
+    catalog = load_catalog()
+    text = (
+        "Президент Франции Эммануэль Макрон заявил: "
+        "«Европа продолжит военную помощь Украине, пока идёт война.»"
+    )
+    draft = Draft(
+        item_id="web",
+        source_name="Поиск в интернете",
+        url="https://example.com/macron-ukraine",
+        title="Макрон о помощи Украине",
+        text=text,
+        published_at=datetime(2026, 11, 4, 16, tzinfo=UTC3),
+        language="ru",
+        quote="Европа продолжит военную помощь Украине, пока идёт война.",
+        quote_valid=True,
+        person_name="Эммануэль Макрон",
+        web_context=True,
+        topics=["T-3.4"],
+    )
+    assert forbidden_source(draft, None, catalog) is False
+    assert forbidden_source(draft.model_copy(update={"web_context": False}), None, catalog) is True
+    statement, reason = evaluate(
+        draft,
+        catalog,
+        datetime(2026, 11, 4, 15, tzinfo=UTC3),
+        datetime(2026, 11, 4, 18, tzinfo=UTC3),
+    )
+    assert statement is not None, reason
+    assert statement.bucket == "context"
+    assert "поиске" in statement.context_reason or "поиском" in statement.context_reason
+

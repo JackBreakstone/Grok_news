@@ -89,6 +89,7 @@ def collect_live(
     progress=None,
     x_api_key: str = "",
     stats: dict | None = None,
+    on_note=None,
 ) -> list[dict]:
     robots = RobotsCache(user_agent, respect=respect_robots)
     limiter = RateLimiter(rps)
@@ -163,6 +164,28 @@ def collect_live(
         pending.extend(pool.submit(one_web, source) for source in web_sources)
         for future in as_completed(pending):
             future.result()
+    if since is not None and until is not None:
+        if on_note:
+            on_note("Поиск в интернете")
+        try:
+            from news_agent.skills.web_search import run_internet_search
+
+            found = run_internet_search(
+                client=client,
+                robots=robots,
+                limiter=limiter,
+                catalog=catalog,
+                since=since,
+                until=until,
+                user_agent=user_agent,
+                known_urls={str(item.get("url") or "") for item in bucket},
+                api_key=x_api_key,
+            )
+        except Exception as exc:
+            found = []
+            book["web_search_error"] = type(exc).__name__
+        book["web_search"] = len(found)
+        bucket.extend(found)
     return bucket
 
 

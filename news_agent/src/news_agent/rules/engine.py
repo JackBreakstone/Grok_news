@@ -35,7 +35,7 @@ def forbidden_source(draft: Draft, source: SourceRecord | None, catalog: Catalog
     if any(token in url for token in ("ai-generated", "chatgpt.com", "/mirror-reprint")):
         return True
     if source is None:
-        return True
+        return not draft.web_context
     if source.is_candidate and not catalog.activate_candidates:
         return True
     return not source.enabled and not source.is_candidate
@@ -411,6 +411,14 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
         if bucket == "main" and not person and not not_in_directory and material != "B":
             bucket = "context"
             context_reason = context_reason or f"г — {outside_reason or 'вне списка тем'}"
+
+    if draft.web_context and source is None and bucket == "main":
+        bucket = "context"
+        context_reason = context_reason or (
+            "найдено поиском в интернете; источник вне реестра, в основной корпус не входит"
+        )
+    if draft.web_context:
+        _append(notes, "найдено поиском в интернете")
 
     language = (draft.language or "").lower()
     translation = draft.translation

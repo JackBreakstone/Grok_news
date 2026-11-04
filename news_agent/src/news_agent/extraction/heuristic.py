@@ -86,6 +86,7 @@ def draft_from_raw(item: dict, llm) -> Draft:
         ref_note=str(analysis.get("ref_note") or ""),
         acting=bool(analysis.get("acting")),
         forbidden=bool(analysis.get("forbidden") or item.get("forbidden")),
+        web_context=bool(item.get("web_context")),
         priority_override=item.get("priority"),
         sibling_refs=list(item.get("sibling_refs") or []),
     )

@@ -88,6 +88,7 @@ def run_agent(
                     progress=on_progress,
                     x_api_key=api_key,
                     stats=stats,
+                    on_note=on_note,
                 )
             )
     run_id = 0
