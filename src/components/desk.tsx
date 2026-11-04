@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
 import reviewJson from "@/data/review.json";
-import { readAgentRun, startAgentRun } from "@/lib/agent-run.server";
+import { readAgentRun, startAgentRun } from "@/lib/agent-run";
 
 type Block = {
   anchor: string;

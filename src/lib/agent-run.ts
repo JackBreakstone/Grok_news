@@ -39,6 +39,17 @@ function isRunId(id: string): boolean {
   return /^[a-f0-9]{16}$/.test(id);
 }
 
+function childEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (typeof value === "string") env[key] = value;
+  }
+  env.PYTHONPATH = "/workspace/news_agent/src";
+  env.NEWS_AGENT_LLM_API_KEY = process.env.NEWS_AGENT_LLM_API_KEY || process.env.XAI_API_KEY || "";
+  env.NEWS_AGENT_LLM_BASE_URL = process.env.NEWS_AGENT_LLM_BASE_URL || "https://api.x.ai/v1";
+  return env;
+}
+
 export const startAgentRun = createServerFn({ method: "POST" })
   .inputValidator(period)
   .handler(async ({ data }): Promise<{ id: string }> => {
@@ -94,12 +105,7 @@ export const startAgentRun = createServerFn({ method: "POST" })
       ],
       {
         cwd: "/workspace/news_agent",
-        env: {
-          ...process.env,
-          PYTHONPATH: "/workspace/news_agent/src",
-          NEWS_AGENT_LLM_API_KEY: process.env.NEWS_AGENT_LLM_API_KEY || process.env.XAI_API_KEY || "",
-          NEWS_AGENT_LLM_BASE_URL: process.env.NEWS_AGENT_LLM_BASE_URL || "https://api.x.ai/v1",
-        },
+        env: childEnv(),
         detached: true,
         stdio: ["ignore", log, log],
       },
