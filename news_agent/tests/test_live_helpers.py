@@ -284,3 +284,76 @@ def test_original_becomes_the_base_and_reprint_stays_a_reference():
     assert statement is not None, reason
     assert any(note.startswith("ПЕРВОИСТОЧНИК НЕ НАЙДЕН") for note in statement.service_notes)
 
+
+def test_youtube_original_needs_the_same_words_in_captions():
+    from news_agent.ingestion.html_fetch import RateLimiter
+    from news_agent.ingestion.robots import RobotsCache
+    from news_agent.models import Draft
+    from news_agent.skills.web_search import seek_originals
+    from news_agent.skills.youtube_search import extract_video_ids, find_youtube_original
+
+    assert extract_video_ids('{"videoId":"abcdefghijk"}{"videoId":"abcdefghijk"}{"videoId":"zzzzzzzzzzz"}') == [
+        "abcdefghijk",
+        "zzzzzzzzzzz",
+    ]
+    speech = "Европа продолжит военную помощь Украине, пока идёт война и пока это нужно Киеву."
+    watch = (
+        "<html><title>Макрон — выступление - YouTube</title><script>"
+        '"shortDescription":"коротко","ownerChannelName":"Макрон",'
+        '"captionTracks":[{"baseUrl":"https://www.youtube.com/api/timedtext?v=abcdefghijk\\u0026lang=ru"}]'
+        "</script></html>"
+    )
+    empty = "<html><title>Другой ролик - YouTube</title><script>\"shortDescription\":\"нет этой речи\"</script></html>"
+
+    class Page:
+        def __init__(self, url, text, status_code=200):
+            self.url = url
+            self.text = text
+            self.status_code = status_code
+
+    class Client:
+        def get(self, url, **kwargs):
+            if "timedtext" in url:
+                return Page(url, f"<transcript><text>{speech}</text></transcript>")
+            if "v=zzzzzzzzzzz" in url:
+                return Page(url, empty)
+            return Page(url, watch)
+
+    catalog = load_catalog()
+    draft = Draft(
+        item_id="reprint",
+        source_name="Reuters — мир (RSS нет, только сайт)",
+        source_url="https://www.reuters.com/world/",
+        url="https://www.reuters.com/world/europe/macron-reprint",
+        title="Macron",
+        text=f"Reuters. {speech}",
+        quote=speech,
+        person_name="Эммануэль Макрон",
+        material_hint="A",
+    )
+    client = Client()
+    robots = RobotsCache("test", respect=False)
+    missed = find_youtube_original(
+        draft,
+        client=client,
+        robots=robots,
+        limiter=RateLimiter(0),
+        user_agent="test",
+        videos=["https://www.youtube.com/watch?v=zzzzzzzzzzz"],
+    )
+    assert missed is None
+    seek_originals(
+        [draft],
+        catalog,
+        client=client,
+        robots=robots,
+        limiter=RateLimiter(0),
+        user_agent="test",
+        lookup=lambda item: ["https://example.com/other"],
+        youtube_videos=["https://www.youtube.com/watch?v=abcdefghijk"],
+    )
+    assert draft.original_url == "https://www.youtube.com/watch?v=abcdefghijk"
+    assert draft.original_source_name == "Макрон"
+    assert draft.transcript_mark is True
+    assert draft.original_missing is False
+

@@ -74,6 +74,7 @@ def seek_originals(
     on_note=None,
     stats: dict | None = None,
     lookup=None,
+    youtube_videos: list[str] | None = None,
 ) -> None:
     """For every reprint, attach the original page or mark that the search failed."""
     reprints = [draft for draft in drafts if is_reprint(draft, catalog)]
@@ -101,14 +102,45 @@ def seek_originals(
                 api_key=api_key,
                 lookup=lookup,
             )
+            if cache[key] is None:
+                if on_note:
+                    on_note(f"Поиск на YouTube {index} из {len(reprints)}")
+                cache[key] = _on_youtube(
+                    draft,
+                    client=client,
+                    robots=robots,
+                    limiter=limiter,
+                    user_agent=user_agent,
+                    api_key="" if lookup is not None else api_key,
+                    videos=youtube_videos,
+                )
         found = cache[key]
         if found:
             draft.original_url = str(found["url"])
             draft.original_source_name = str(found["source_name"])
             draft.original_missing = False
+            if found.get("transcript"):
+                draft.transcript_mark = True
+                draft.hierarchy_hint = draft.hierarchy_hint or "video"
             book["originals"] = int(book.get("originals", 0)) + 1
+            if "youtube.com" in draft.original_url or "youtu.be" in draft.original_url:
+                book["youtube"] = int(book.get("youtube", 0)) + 1
         else:
             draft.original_missing = True
+
+
+def _on_youtube(draft, *, client, robots, limiter, user_agent, api_key, videos):
+    from news_agent.skills.youtube_search import find_youtube_original
+
+    return find_youtube_original(
+        draft,
+        client=client,
+        robots=robots,
+        limiter=limiter,
+        user_agent=user_agent,
+        api_key=api_key,
+        videos=videos,
+    )
 
 
 def search_original_urls(api_key: str, draft: Draft, timeout: float = 45) -> list[str]:
@@ -160,6 +192,18 @@ def _search_one(draft, catalog, *, client, robots, limiter, user_agent, api_key,
         if not lead or lead.rstrip("/") == (draft.url or "").rstrip("/"):
             continue
         checked += 1
+        from news_agent.skills.youtube_search import read_youtube, video_id_from_url
+
+        video_id = video_id_from_url(lead)
+        if video_id:
+            loaded = read_youtube(client, robots, limiter, video_id, user_agent)
+            if loaded and quote_is_substring(fragment, loaded["text"]):
+                return {
+                    "url": f"https://www.youtube.com/watch?v={video_id}",
+                    "source_name": (loaded["author"] or loaded["title"] or "YouTube")[:180],
+                    "transcript": loaded["transcript"],
+                }
+            continue
         page = _open_page(client, robots, limiter, lead, user_agent)
         if page is None:
             continue

@@ -95,7 +95,12 @@ def main(argv: list[str] | None = None) -> int:
     failed_list = f" Не открылись: {'; '.join(names)}." if names else ""
     reprints = int(stats.get("reprints") or 0)
     originals = int(stats.get("originals") or 0)
-    search_note = f" Перепечаток {reprints}, первоисточник найден у {originals}." if reprints else ""
+    youtube = int(stats.get("youtube") or 0)
+    search_note = ""
+    if reprints:
+        search_note = f" Перепечаток {reprints}, первоисточник найден у {originals}."
+        if youtube:
+            search_note += f" Из них на YouTube: {youtube}."
     state.update(
         {
             "status": "done",
