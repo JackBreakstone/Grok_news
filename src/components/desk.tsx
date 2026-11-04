@@ -90,8 +90,15 @@ function addHours(wall: string, hours: number) {
   return msToWall(wallToMs(wall) + hours * 60 * 60 * 1000);
 }
 
-function wallToText(wall: string) {
-  return dotted(wall);
+function periodFromMarkdown(markdown: string) {
+  const match = markdown.match(
+    /# Обзор \[(\d{2}):(\d{2}); (\d{2})\.(\d{2})\.(\d{4}) - (\d{2}):(\d{2}); (\d{2})\.(\d{2})\.(\d{4})\]/,
+  );
+  if (!match) return null;
+  const since = textToWall(`${match[3]}.${match[4]}.${match[5]} ${match[1]}:${match[2]}`);
+  const until = textToWall(`${match[8]}.${match[9]}.${match[10]} ${match[6]}:${match[7]}`);
+  if (!since || !until) return null;
+  return { since, until };
 }
 
 function textToWall(text: string) {
@@ -119,6 +126,18 @@ function dotted(wall: string) {
   const [date, time] = wall.split("T");
   const [year, month, day] = date.split("-");
   return `${day}.${month}.${year} ${time}`;
+}
+
+function wallToText(wall: string) {
+  return dotted(wall);
+}
+
+function knownBounds(status: { since?: string; until?: string; markdown?: string }) {
+  const parsed = periodFromMarkdown(status.markdown || "");
+  return {
+    since: (status.since || parsed?.since || "").slice(0, 16),
+    until: (status.until || parsed?.until || "").slice(0, 16),
+  };
 }
 
 function fileName(until: string) {
@@ -182,8 +201,9 @@ export function Desk() {
       setStatusLine(status.error || status.message || "Прогон остановился с ошибкой");
       return;
     }
-    const runSince = (status.since || sinceRef.current).slice(0, 16);
-    const runUntil = (status.until || untilRef.current).slice(0, 16);
+    const known = knownBounds(status);
+    const runSince = known.since || sinceRef.current;
+    const runUntil = known.until || untilRef.current;
     const next: Generated = {
       id,
       name: fileName(runUntil),
@@ -194,7 +214,7 @@ export function Desk() {
     };
     setFiles((current) => [next, ...current.filter((file) => file.id !== next.id)]);
     setSelectedId(next.id);
-    setPreviousEnd(runUntil);
+    if (known.until) setPreviousEnd(known.until);
     setPreset("prev");
     setStatusLine(status.message || `Готово: ${next.name}`);
     document.getElementById("file-view")?.scrollIntoView({
@@ -239,10 +259,11 @@ export function Desk() {
     setSince(addHours(end, -24));
     void readCurrentAgentRun({ data: {} }).then((status) => {
       if (!alive || !status) return;
-      if (status.since) setSince(status.since.slice(0, 16));
-      if (status.until) {
-        setPreviousEnd(status.until.slice(0, 16));
-        setUntil(status.until.slice(0, 16));
+      const known = knownBounds(status);
+      if (known.since) setSince(known.since);
+      if (known.until) {
+        setPreviousEnd(known.until);
+        setUntil(known.until);
       }
       if (status.status === "running") {
         setRunning(true);
@@ -392,15 +413,16 @@ function DateField({
   }, [value, focused]);
 
   return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-semibold tracking-wide text-muted">{label}</span>
+    <label className="block" style={{ containerType: "inline-size" }}>
+      <span className="mb-1 block text-center text-xs font-semibold tracking-wide text-muted">{label}</span>
       <input
         type="text"
         inputMode="numeric"
         autoComplete="off"
         spellCheck={false}
         placeholder="ДД.ММ.ГГГГ ЧЧ:ММ"
-        className="min-h-12 w-full rounded-2xl border border-line bg-sheet px-3 text-sm tracking-wide shadow-sm outline-none"
+        className="min-h-14 w-full rounded-2xl border border-line bg-sheet px-1 text-center font-semibold tabular-nums shadow-sm outline-none"
+        style={{ fontSize: "8.6cqi", lineHeight: 1.2 }}
         value={text}
         aria-label={label === "С" ? "Начало периода, московское время" : "Конец периода, московское время"}
         onFocus={() => setFocused(true)}

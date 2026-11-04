@@ -41,6 +41,8 @@ def main(argv: list[str] | None = None) -> int:
         "failed": 0,
         "markdown": "",
         "error": "",
+        "since": args.since[:16],
+        "until": args.until[:16],
     }
     write_status(status_path, state)
 

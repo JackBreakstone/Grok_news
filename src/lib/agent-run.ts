@@ -37,6 +37,15 @@ function period(input: unknown): { since: string; until: string } {
   return { since, until };
 }
 
+function periodFromMarkdown(markdown: string): { since: string; until: string } | null {
+  const match = markdown.match(
+    /# Обзор \[(\d{2}):(\d{2}); (\d{2})\.(\d{2})\.(\d{4}) - (\d{2}):(\d{2}); (\d{2})\.(\d{2})\.(\d{4})\]/,
+  );
+  if (!match) return null;
+  const [, sh, sm, sd, smo, sy, uh, um, ud, umo, uy] = match;
+  return { since: `${sy}-${smo}-${sd}T${sh}:${sm}`, until: `${uy}-${umo}-${ud}T${uh}:${um}` };
+}
+
 function isRunId(id: string): boolean {
   return /^[a-f0-9]{16}$/.test(id);
 }
@@ -60,6 +69,13 @@ async function loadStatus(id: string): Promise<RunStatus> {
   if (raw.status === "running" && raw.pid && !existsSync(`/proc/${raw.pid}`)) {
     raw.status = "error";
     raw.error = raw.error || "Прогон оборвался до записи файла.";
+  }
+  if ((!raw.since || !raw.until) && raw.markdown) {
+    const parsed = periodFromMarkdown(raw.markdown);
+    if (parsed) {
+      raw.since = raw.since || parsed.since;
+      raw.until = raw.until || parsed.until;
+    }
   }
   return raw;
 }
@@ -110,6 +126,8 @@ export const startAgentRun = createServerFn({ method: "POST" })
       failed: 0,
       markdown: "",
       error: "",
+      since: data.since.slice(0, 16),
+      until: data.until.slice(0, 16),
     };
     writeFileSync(file, JSON.stringify(initial));
     writeFileSync(currentPath, id);
