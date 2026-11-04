@@ -285,15 +285,15 @@ export function Desk() {
       if (archived[0]) {
         setSelectedId((currentId) => (currentId === seeded.id ? archived[0].id : currentId));
       }
-      const latestReview = archived.find((item) => item.until);
-      if (latestReview) setPreviousEnd((current) => latestReview.until || current);
+      const latestUntil = archived.reduce((best, item) => (item.until > best ? item.until : best), "");
+      if (latestUntil) setPreviousEnd((current) => (latestUntil > current ? latestUntil : current));
     });
     void readCurrentAgentRun({ data: {} }).then((status) => {
       if (!alive || !status) return;
       const known = knownBounds(status);
       if (known.since) setSince(known.since);
       if (known.until) {
-        setPreviousEnd(known.until);
+        setPreviousEnd((current) => (known.until! > current ? known.until! : current));
         setUntil(known.until);
       }
       if (status.status === "running") {

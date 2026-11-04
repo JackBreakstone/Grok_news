@@ -217,7 +217,14 @@ export const listReviews = createServerFn({ method: "POST" })
         mtime: statSync(full).mtimeMs,
       });
     }
-    items.sort((left, right) => right.mtime - left.mtime || (left.id < right.id ? 1 : -1));
+    items.sort((left, right) => {
+      if (left.until !== right.until) {
+        if (!left.until) return 1;
+        if (!right.until) return -1;
+        return left.until < right.until ? 1 : -1;
+      }
+      return right.mtime - left.mtime;
+    });
     return items.map(({ mtime: _mtime, ...item }) => item);
   });
 
