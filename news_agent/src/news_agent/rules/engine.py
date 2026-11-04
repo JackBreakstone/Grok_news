@@ -172,7 +172,7 @@ def mark_transcript(draft: Draft) -> str | None:
 def mark_full_text_unavailable(draft: Draft) -> str | None:
     """O-2.8 / O-7.4. Never bypass a paywall; keep the fragments we already have."""
     if draft.full_text_unavailable:
-        return "ПОЛНЫЙ ТЕКСТ НЕДОСТУПЕН: paywall или ограниченный доступ, блок собран из доступных фрагментов"
+        return "ПОЛНЫЙ ТЕКСТ НЕДОСТУПЕН: платный доступ или ограниченный доступ, блок собран из доступных фрагментов"
     return None
 
 
@@ -558,3 +558,68 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
 
 def statements_quotes_differ(left: str | None, right: str | None) -> bool:
     return not quotes_compatible(left, right) and bool(norm_ws(left) and norm_ws(right))
+
+
+def uncertain_on_topic(draft: Draft, catalog: Catalog) -> Statement | None:
+    """A news item that matches a monitoring topic but did not clear the statement rules.
+
+    Topics outrank the other gates: such an item is a short additional-context note, not a drop
+    and not a main-file block. Forbidden sources and Russia/Belarus authors stay out.
+    """
+    source = find_source(catalog, draft)
+    if forbidden_source(draft, source, catalog):
+        return None
+    if is_excluded_country(draft.country):
+        return None
+    if draft.person_name:
+        person = match_person(draft.person_name, catalog.persons)
+        if person and is_excluded_country(person.country_org):
+            return None
+    short = " ".join(filter(None, [draft.title, draft.description, draft.quote, draft.paraphrase]))
+    if draft.outside_topic or not mentions_subject(short):
+        return None
+    topics = classify_topics(short, draft.topics or None)
+    if not topics:
+        return None
+    main_topic, tags = split_main_and_tags(topics)
+    title = topic_title(main_topic)
+    lead = _first_sentences((draft.description or draft.title or "").strip(), 3)[:500]
+    author = (draft.person_name or draft.organ_name or (source.name if source else draft.source_name) or "Источник").strip()
+    profile = channel_profile(source, draft.hierarchy_hint, draft.url)
+    ref = SourceRef(
+        source_name=source.name if source else draft.source_name,
+        url=draft.url,
+        published_at=draft.published_at,
+        hierarchy=int(profile["hierarchy"]),
+        priority=int(profile["priority"]),
+        is_official_site=bool(profile["is_official_site"]),
+        is_social=bool(profile["is_social"]),
+        is_media=bool(profile["is_media"]),
+        is_primary=bool(profile["is_primary"]),
+        is_base=True,
+        outlet_key=outlet_key(draft.url, source.name if source else draft.source_name),
+    )
+    token = hashlib.sha256(f"ctx|{draft.item_id}|{draft.url}".encode()).hexdigest()[:20]
+    return Statement(
+        statement_key=f"ctx{token}",
+        event_key=f"ctx-{draft.item_id}"[:80],
+        bucket="context",
+        author_label=author,
+        person_name=draft.person_name or "",
+        organ_name=draft.organ_name or "",
+        country=draft.country or "",
+        material_type="C",
+        reliability="ТРЕБУЕТ ПРОВЕРКИ",
+        language=(draft.language or "").lower(),
+        published_at=draft.published_at,
+        statement_time=draft.statement_at,
+        main_topic=main_topic,
+        main_topic_title=title,
+        tags=tags,
+        description=lead or f"Новость по теме «{title}».",
+        headline=(draft.headline or draft.title or title)[:180],
+        context_reason="тема мониторинга совпала, соответствие остальным правилам не подтверждено",
+        refs=[ref],
+        resonance=0,
+        person_rank=9,
+    )

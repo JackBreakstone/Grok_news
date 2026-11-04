@@ -17,6 +17,30 @@ from news_agent.seed import load_catalog
 from news_agent.timeutil import UTC3, to_utc3
 
 
+def test_uncertain_on_topic_is_context_and_excluded_authors_stay_out():
+    from news_agent.models import Draft
+    from news_agent.rules.engine import uncertain_on_topic
+
+    catalog = load_catalog()
+    source = next(item for item in catalog.sources if item.enabled and not item.is_candidate and item.url)
+    draft = Draft(
+        item_id="strike",
+        source_name=source.name,
+        source_url=source.url,
+        url=source.url.rstrip("/") + "/strike-story",
+        title="Удары по Украине",
+        text="Россия нанесла ракетный удар по Украине. Подробности уточняются.",
+        language="ru",
+        description="Россия нанесла ракетный удар по Украине. Подробности уточняются.",
+    )
+    extra = uncertain_on_topic(draft, catalog)
+    assert extra is not None
+    assert extra.bucket == "context"
+    assert extra.main_topic
+    excluded = draft.model_copy(update={"item_id": "lavrov", "country": "Россия", "person_name": "Сергей Лавров"})
+    assert uncertain_on_topic(excluded, catalog) is None
+
+
 def test_quote_must_be_substring_after_whitespace_normalization():
     source = "He said:\nEurope will   stay."
     assert quote_is_substring("Europe will stay.", source)

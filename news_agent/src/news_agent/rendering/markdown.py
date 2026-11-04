@@ -4,11 +4,13 @@ import re
 
 from news_agent.extraction.quotes import strip_wrapping_quotes
 from news_agent.models import ReviewDocument, Statement
+from news_agent.nlp.base import detect_language
 from news_agent.rules.sorting import context_sort_key, select_highlights, statement_sort_key
 from news_agent.timeutil import fmt_bound, fmt_heading, fmt_hm, fmt_ref, same_utc3_clock
 
 TYPE_LETTER = {"A": "А", "B": "Б", "C": "В"}
 _URL = re.compile(r"https?://\S+")
+_CONTEXT_LIMIT = 15
 
 
 def group_statements(statements: list[Statement]) -> list[list[Statement]]:
@@ -42,7 +44,53 @@ def render_refs(statement: Statement) -> str:
 
 
 def _clean_desc(text: str) -> str:
-    return _URL.sub("", text).replace("  ", " ").strip()
+    return _URL.sub("", re.sub(r"\s+", " ", text or "")).strip()
+
+
+def prose_is_russian(text: str) -> bool:
+    """File №1 prose is Russian. A short Latin token or Ukrainian spelling is not."""
+    letters = [ch for ch in (text or "") if ch.isalpha()]
+    if len(letters) < 3:
+        return False
+    return detect_language(text) == "ru"
+
+
+def _first_sentences(text: str, count: int = 3) -> str:
+    flat = re.sub(r"\s+", " ", (text or "")).strip()
+    parts = re.split(r"(?<=[.!?])\s+", flat)
+    parts = [part for part in parts if part]
+    joined = " ".join(parts[:count]).strip()
+    if len(joined) > 420:
+        joined = joined[:420].rsplit(" ", 1)[0].rstrip(" ,;:") + "."
+    return joined
+
+
+def _ru_piece(text: str) -> str:
+    cleaned = _clean_desc(text or "")
+    if prose_is_russian(cleaned):
+        return cleaned
+    return ""
+
+
+def _russian_description(statement: Statement, *, sentences: int = 3) -> str:
+    desc = _clean_desc(statement.description)
+    if prose_is_russian(desc):
+        return _first_sentences(desc, sentences)
+    for candidate in (statement.quote_translation, statement.paraphrase_translation):
+        cleaned = _clean_desc(candidate or "")
+        if prose_is_russian(cleaned):
+            return _first_sentences(cleaned, min(sentences, 2))
+    topic = statement.main_topic_title or "мониторинга"
+    if statement.bucket == "context":
+        return f"Новость по теме «{topic}». Соответствие правилам отбора не подтверждено."
+    return f"Заявление по теме «{topic}»."
+
+
+def _russian_headline(statement: Statement) -> str:
+    headline = _clean_desc(statement.headline)
+    if prose_is_russian(headline):
+        return headline
+    return _first_sentences(_russian_description(statement, sentences=1), 1)[:180]
 
 
 def _quote_block(text: str) -> str:
@@ -51,18 +99,20 @@ def _quote_block(text: str) -> str:
 
 
 def render_speech(statement: Statement) -> str:
-    """O-6.2 quotes only for real type A/B speech. O-6.4 original under a disclosure, omitted for Russian."""
+    """O-6.2 quotes only for real type A/B speech. The original stays under a disclosure; everything else is Russian."""
     lines = ["**ПРЯМАЯ РЕЧЬ (перевод):**", ""]
     if statement.material_type == "C":
-        if statement.translation_missing or not (statement.paraphrase_translation or statement.paraphrase_original):
+        shown = statement.paraphrase_translation or ""
+        if statement.language == "ru":
+            shown = statement.paraphrase_translation or statement.paraphrase_original or ""
+        if shown and prose_is_russian(shown):
+            lines.append(f"ПЕРЕСКАЗ: {statement.media_name} — {strip_wrapping_quotes(shown)}")
+        else:
             lines.append(
                 f"ПЕРЕСКАЗ: {statement.media_name} — текст пересказа не подтверждён источником и не приводится."
             )
-        else:
-            shown = statement.paraphrase_translation or statement.paraphrase_original or ""
-            lines.append(f"ПЕРЕСКАЗ: {statement.media_name} — {strip_wrapping_quotes(shown)}")
         original = statement.paraphrase_original or ""
-        if statement.language != "ru" and original and statement.paraphrase_translation:
+        if statement.language != "ru" and original and shown and prose_is_russian(shown):
             lines.extend(
                 [
                     "",
@@ -85,10 +135,17 @@ def render_speech(statement: Statement) -> str:
     if statement.translation_literal:
         lines.append("БУКВАЛЬНО")
         lines.append("")
-    if statement.translation_missing or not statement.quote_translation:
-        lines.append("ПЕРЕВОД НЕ ВЫПОЛНЕН")
+    visible = ""
+    if statement.language == "ru" and prose_is_russian(statement.quote_original):
+        visible = statement.quote_original
+    elif statement.quote_translation and prose_is_russian(statement.quote_translation):
+        visible = statement.quote_translation
+    if visible:
+        lines.append(_quote_block(visible))
+    elif statement.language == "ru":
+        lines.append("ЦИТАТА НЕ ПРИВОДИТСЯ: фрагмент не подтверждён текстом источника.")
     else:
-        lines.append(_quote_block(statement.quote_translation))
+        lines.append("ПЕРЕВОД НЕ ВЫПОЛНЕН")
 
     if statement.language != "ru":
         lines.extend(
@@ -105,9 +162,10 @@ def render_speech(statement: Statement) -> str:
 
 
 def _event_line(statement: Statement) -> str:
-    place_bits = [bit for bit in (statement.event_place, statement.event_occasion) if bit]
+    event_type = _ru_piece(statement.event_type) or "заявление"
+    place_bits = [bit for bit in (_ru_piece(statement.event_place), _ru_piece(statement.event_occasion)) if bit]
     place = ", ".join(place_bits)
-    body = f"{statement.event_type} — {place}" if place else statement.event_type
+    body = f"{event_type} — {place}" if place else event_type
     if statement.date_unknown:
         body = f"ДАТА ВЫСКАЗЫВАНИЯ НЕ УСТАНОВЛЕНА. {body}"
     if (
@@ -117,8 +175,9 @@ def _event_line(statement: Statement) -> str:
     ):
         local = statement.statement_time.strftime("%H:%M")
         body += f" ({local}, {statement.original_tz_label})"
-    if statement.event_trigger:
-        body += f". Триггер: {statement.event_trigger}"
+    trigger = _ru_piece(statement.event_trigger or "")
+    if trigger:
+        body += f". Триггер: {trigger}"
     return body
 
 
@@ -133,15 +192,17 @@ def _topic_line(statement: Statement) -> str:
 
 def _speech_preview(statement: Statement) -> str:
     if statement.material_type == "C":
-        text = statement.paraphrase_translation or statement.paraphrase_original or ""
-        if not text:
-            return "Пересказ не подтверждён текстом источника."
-        return f"ПЕРЕСКАЗ: {statement.media_name} — {strip_wrapping_quotes(text)}"
-    if not statement.quote_valid or not statement.quote_translation:
-        if statement.translation_missing:
-            return "ПЕРЕВОД НЕ ВЫПОЛНЕН"
+        text = statement.paraphrase_translation or (statement.paraphrase_original if statement.language == "ru" else "")
+        if text and prose_is_russian(text):
+            return f"ПЕРЕСКАЗ: {statement.media_name} — {strip_wrapping_quotes(text)}"
+        return "Пересказ не подтверждён текстом источника."
+    if not statement.quote_valid:
         return "Цитата не приводится: фрагмент не подтверждён текстом источника."
-    return strip_wrapping_quotes(statement.quote_translation)
+    if statement.language == "ru" and prose_is_russian(statement.quote_original or ""):
+        return strip_wrapping_quotes(statement.quote_original or "")
+    if statement.quote_translation and prose_is_russian(statement.quote_translation):
+        return strip_wrapping_quotes(statement.quote_translation)
+    return "ПЕРЕВОД НЕ ВЫПОЛНЕН"
 
 
 def _clock(statement: Statement):
@@ -153,7 +214,7 @@ def render_statement_block(statement: Statement, anchor: str) -> str:
     lines = [
         f'<a id="{anchor}"></a>',
         "",
-        f"### [{fmt_heading(clock)}] — {statement.author_label} — {statement.headline}",
+        f"### [{fmt_heading(clock)}] — {statement.author_label} — {_russian_headline(statement)}",
         "",
         f"**Событие:** {_event_line(statement)}",
         "",
@@ -163,7 +224,7 @@ def render_statement_block(statement: Statement, anchor: str) -> str:
         "",
         f"**Достоверность:** {statement.reliability}",
         "",
-        f"**Описание:** {_clean_desc(statement.description)}",
+        f"**Описание:** {_russian_description(statement)}",
         "",
         render_speech(statement),
         "",
@@ -175,28 +236,13 @@ def render_statement_block(statement: Statement, anchor: str) -> str:
 
 
 def _context_block(statement: Statement) -> str:
-    clock = _clock(statement)
-    quote = "—"
-    if statement.context_quote and statement.material_type != "C" and statement.author_label != "АНОНИМ":
-        quote = _quote_block(statement.context_quote)
+    prose = _first_sentences(_russian_description(statement), 3)
+    author = _ru_piece(statement.author_label)
+    if author and author not in prose:
+        prose = _first_sentences(f"{author}. {prose}", 3)
     ref = statement.refs[0] if statement.refs else None
-    if ref:
-        link = f"{ref.source_name}, {fmt_ref(ref.published_at or clock)}, {ref.url}"
-    else:
-        link = "источник не указан"
-    return "\n".join(
-        [
-            f"### [{fmt_heading(clock)}] — {statement.author_label} — {statement.headline}",
-            "",
-            f"**Причина включения:** {statement.context_reason or 'а — значимо для мониторинга'}",
-            "",
-            f"**Описание:** {_clean_desc(statement.description)}",
-            "",
-            f"**Цитата (если есть):** {quote}",
-            "",
-            f"**Ссылка:** {link}",
-        ]
-    )
+    link = ref.url if ref and ref.url else "Источник не указан."
+    return "\n".join([prose, "", link])
 
 
 def render_review(statements: list[Statement], since, until, truncated_context: int = 0) -> ReviewDocument:
@@ -205,9 +251,9 @@ def render_review(statements: list[Statement], since, until, truncated_context: 
     context = [item for item in statements if item.bucket == "context"]
     context_sorted = sorted(context, key=context_sort_key)
     dropped_context = 0
-    if len(context_sorted) > 10:
-        dropped_context = len(context_sorted) - 10
-        context_sorted = context_sorted[:10]
+    if len(context_sorted) > _CONTEXT_LIMIT:
+        dropped_context = len(context_sorted) - _CONTEXT_LIMIT
+        context_sorted = context_sorted[:_CONTEXT_LIMIT]
     if not main and not context_sorted:
         phrase = (
             f"За период [{fmt_bound(since)} - {fmt_bound(until)}] "
@@ -225,45 +271,40 @@ def render_review(statements: list[Statement], since, until, truncated_context: 
         )
 
     highlights = select_highlights(main, limit=10)
-    highlight_lines = [
-        f"- [{fmt_hm(_clock(item))}] — {_clean_desc(item.description)}" for item in highlights
-    ]
     groups = group_statements(main)
-    toc_lines: list[str] = []
     body_parts: list[str] = []
     structured_groups: list[dict] = []
+    anchors: dict[int, str] = {}
     number = 1
     for group in groups:
         show_header = len(group) >= 2
         header = None
         if show_header:
             lead_time = min((_clock(item) for item in group if _clock(item)), default=None)
-            header = (
-                f"> Событие: {group[0].event_title}, {fmt_heading(lead_time)} — "
-                f"{_clean_desc(group[0].event_description)}"
-            )
+            event_title = _ru_piece(group[0].event_title) or "Событие"
+            event_description = _ru_piece(_clean_desc(group[0].event_description))
+            header = f"> Событие: {event_title}, {fmt_heading(lead_time)}"
+            if event_description:
+                header += f" — {event_description}"
             body_parts.append(header)
             body_parts.append("")
         blocks = []
         for statement in group:
             anchor = f"b{number}"
-            toc_lines.append(
-                f"{number}. [{fmt_hm(_clock(statement))}] — {statement.author_label} — "
-                f"{statement.headline} → [#{anchor}](#{anchor})"
-            )
+            anchors[id(statement)] = anchor
             body_parts.append(render_statement_block(statement, anchor))
             body_parts.append("")
             blocks.append(
                 {
                     "anchor": anchor,
                     "author": statement.author_label,
-                    "headline": statement.headline,
+                    "headline": _russian_headline(statement),
                     "time": fmt_hm(_clock(statement)),
                     "stamp": fmt_heading(_clock(statement)),
                     "reliability": statement.reliability,
                     "type": TYPE_LETTER[statement.material_type],
                     "topic": _topic_line(statement),
-                    "description": statement.description,
+                    "description": _russian_description(statement),
                     "rank": statement.person_rank,
                     "country": statement.country,
                     "archive": statement.is_archive,
@@ -279,25 +320,21 @@ def render_review(statements: list[Statement], since, until, truncated_context: 
         structured_groups.append(
             {
                 "header": header,
-                "event_title": group[0].event_title,
+                "event_title": _ru_piece(group[0].event_title) or "Событие",
                 "blocks": blocks,
             }
         )
 
+    highlight_lines = []
+    for item in highlights:
+        anchor = anchors.get(id(item), "")
+        text = _russian_description(item, sentences=2)
+        jump = f" [к разделу](#{anchor})" if anchor else ""
+        highlight_lines.append(f"- [{fmt_hm(_clock(item))}] — {text}{jump}")
+
     parts = [f"# {title}", ""]
     if highlight_lines:
         parts.extend(["## Главное за период", "", "\n".join(highlight_lines), ""])
-    if toc_lines:
-        parts.extend(
-            [
-                "<details><summary>Оглавление</summary>",
-                "",
-                "\n".join(toc_lines),
-                "",
-                "</details>",
-                "",
-            ]
-        )
     if body_parts:
         parts.extend(["\n".join(body_parts).rstrip(), ""])
     additional_structs = []
@@ -306,41 +343,28 @@ def render_review(statements: list[Statement], since, until, truncated_context: 
         for statement in context_sorted:
             parts.append(_context_block(statement))
             parts.append("")
-            clock = _clock(statement)
-            extra_quote = ""
-            if statement.context_quote and statement.material_type != "C" and statement.author_label != "АНОНИМ":
-                extra_quote = strip_wrapping_quotes(statement.context_quote)
             ref = statement.refs[0] if statement.refs else None
-            if ref:
-                extra_link = f"{ref.source_name}, {fmt_ref(ref.published_at or clock)}, {ref.url}"
-            else:
-                extra_link = "источник не указан"
             additional_structs.append(
                 {
                     "author": statement.author_label,
-                    "headline": statement.headline,
+                    "headline": _russian_headline(statement),
                     "reason": statement.context_reason,
-                    "description": statement.description,
-                    "time": fmt_heading(clock),
-                    "quote": extra_quote,
-                    "link": extra_link,
+                    "description": _first_sentences(_russian_description(statement), 3),
+                    "time": fmt_heading(_clock(statement)),
+                    "quote": "",
+                    "link": ref.url if ref and ref.url else "",
                 }
             )
-        if dropped_context:
-            parts.append(
-                "**Служебное приложение:** "
-                f"отброшено пунктов дополнительного контекста: {dropped_context} "
-                "(лимит 10, отбор по резонансности)."
-            )
-            parts.append("")
     markdown = "\n".join(parts).rstrip() + "\n"
     return ReviewDocument(
         title=title,
         since=since,
         until=until,
         empty=False,
-        highlights=[{"time": fmt_hm(_clock(item)), "text": _clean_desc(item.description)} for item in highlights],  # type: ignore[list-item]
-        toc=[{"line": line} for line in toc_lines],
+        highlights=[
+            {"time": fmt_hm(_clock(item)), "text": _russian_description(item, sentences=2)} for item in highlights
+        ],  # type: ignore[list-item]
+        toc=[],
         groups=structured_groups,
         additional=additional_structs,
         markdown=markdown,

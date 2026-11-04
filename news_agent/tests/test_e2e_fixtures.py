@@ -44,15 +44,17 @@ def test_fixture_review_matches_file_spec(tmp_path, demo_items):
     assert "СКЛЕЙКА:" in text
     assert re.search(r"T-3\.1(?!\d)", text) is None
     assert "## Дополнительный контекст" in text
+    assert "Оглавление" not in text
     assert "АНОНИМ" in text
     assert "Марко Рубио" in text
     assert "Виталий Кличко" in text
     assert "Марк Карни" in text
     assert "> Событие: Заседание Совета ЕС по иностранным делам," in text
     assert text.count("> Событие:") == 1
-    body = text.split("</details>", 1)[1]
+    body = text.split("\n### ", 1)[1]
+    body = "### " + body
 
-    highlights = text.split("## Главное за период", 1)[1].split("<details>", 1)[0]
+    highlights = text.split("## Главное за период", 1)[1].split("\n### ", 1)[0]
     bullets = [line for line in highlights.splitlines() if line.startswith("- [")]
     assert len(bullets) == 10
     assert "Фон дер Ляйен" in bullets[0]
@@ -62,6 +64,7 @@ def test_fixture_review_matches_file_spec(tmp_path, demo_items):
     assert "Мерц" in bullets[9]
     assert all("Макрон" not in line for line in bullets)
     assert "http" not in highlights
+    assert "[к разделу](#" in highlights
 
     assert body.index("Кая Каллас") < body.index("Дональд Туск")
     assert body.index("Михаил Федоров") < body.index("Роберт Бровди")
@@ -105,8 +108,9 @@ def test_fixture_review_matches_file_spec(tmp_path, demo_items):
 
     anon = text.split("## Дополнительный контекст", 1)[1]
     assert "АНОНИМ" in anon
-    anon_block = anon.split("АНОНИМ", 1)[1].split("\n### ", 1)[0]
+    anon_block = anon.split("АНОНИМ", 1)[1].split("\n\n", 1)[0]
     assert "«" not in anon_block
+    assert "https://" in anon
 
     rutte = body.split("Марк Рютте", 1)[1].split("\n### ", 1)[0]
     assert "**Достоверность:** ВЕРОЯТНО" in rutte

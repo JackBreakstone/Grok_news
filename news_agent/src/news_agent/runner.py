@@ -10,8 +10,8 @@ from news_agent.models import ReviewDocument
 from news_agent.nlp.base import MockLLM, NoneLLM
 from news_agent.nlp.live import LiveLLM
 from news_agent.pipeline import merge_statement, resolve_period
-from news_agent.rendering.markdown import render_review
-from news_agent.rules.engine import evaluate
+from news_agent.rendering.markdown import prose_is_russian, render_review
+from news_agent.rules.engine import evaluate, uncertain_on_topic
 from news_agent.rules.speech import stitch_threads
 from news_agent.seed import load_catalog
 from news_agent.storage import Storage
@@ -133,20 +133,35 @@ def run_agent(
 
     produced: dict[str, object] = {}
     dropped: list[str] = []
+    kept_urls: set[str] = set()
     for draft in drafts:
         statement, reason = evaluate(draft, catalog, start, end)
+        uncertain = False
         if statement is None:
-            dropped.append(f"{draft.item_id}: {reason}")
-            continue
+            extra = uncertain_on_topic(draft, catalog)
+            extra_url = extra.refs[0].url if extra and extra.refs else ""
+            if extra is None or (extra_url and extra_url in kept_urls):
+                dropped.append(f"{draft.item_id}: {reason}")
+                continue
+            statement = extra
+            uncertain = True
         current = produced.get(statement.statement_key)
         if current is None and not dry_run:
             current = storage.get_statement(statement.statement_key)
         merged, updates = merge_statement(current, statement)  # type: ignore[arg-type]
+        if uncertain:
+            merged.bucket = "context"
+            merged.resonance = 0
         produced[merged.statement_key] = merged
+        for ref in merged.refs:
+            if ref.url:
+                kept_urls.add(ref.url)
         if not dry_run:
             storage.save_statement(merged, run_id, updates)
 
-    _translate_kept(list(produced.values()), api_key=api_key if llm_mode == "live" else "", base_url=base_url, model=model, on_note=on_note)
+    kept = list(produced.values())
+    _translate_kept(kept, api_key=api_key if llm_mode == "live" else "", base_url=base_url, model=model, on_note=on_note)
+    _translate_context(kept, api_key=api_key if llm_mode == "live" else "", base_url=base_url, model=model, on_note=on_note)
 
     review = render_review(list(produced.values()), start, end)  # type: ignore[arg-type]
     review.dropped = dropped
@@ -262,3 +277,26 @@ def _translate_kept(statements: list, *, api_key: str, base_url: str, model: str
             statement.translation_missing = False
         else:
             statement.translation_missing = True
+
+
+def _translate_context(statements: list, *, api_key: str, base_url: str, model: str, on_note) -> None:
+    """Context notes are 1–3 Russian sentences. Translate only those still in another language."""
+    pending = [
+        statement
+        for statement in statements
+        if statement.bucket == "context" and statement.description and not prose_is_russian(statement.description)
+    ]
+    if not pending or not api_key:
+        return
+    translator = LiveLLM(
+        api_key=api_key,
+        base_url=base_url or "https://api.x.ai/v1",
+        model=model or "grok-4",
+        timeout=25,
+    )
+    for index, statement in enumerate(pending[:15], start=1):
+        if on_note:
+            on_note(f"Перевод контекста {index} из {min(len(pending), 15)}")
+        translated = translator.translate(statement.description[:700], statement.language or "und")
+        if translated and prose_is_russian(translated):
+            statement.description = translated

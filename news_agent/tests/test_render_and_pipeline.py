@@ -98,7 +98,7 @@ def test_highlights_cap_and_additional_context_cap():
             )
         )
     context = []
-    for index in range(11):
+    for index in range(16):
         context.append(
             _statement(
                 statement_key=f"c{index}",
@@ -106,14 +106,45 @@ def test_highlights_cap_and_additional_context_cap():
                 bucket="context",
                 author_label=f"Союзник {index}",
                 context_reason="б — страна-союзник вне Европы (США)",
-                resonance=11 - index,
+                resonance=16 - index,
                 statement_time=since + timedelta(minutes=index + 1),
             )
         )
     review = render_review(main + context, since, since + timedelta(hours=24))
     assert len(review.highlights) == 10
-    assert len(review.additional) == 10
-    assert "отброшено пунктов дополнительного контекста: 1" in review.markdown
+    assert len(review.additional) == 15
+    assert "Оглавление" not in review.markdown
+    assert "[к разделу](#b1)" in review.markdown
+    assert "отброшено пунктов дополнительного контекста" not in review.markdown
+    assert "Причина включения" not in review.markdown
+    section = review.markdown.split("## Дополнительный контекст", 1)[1]
+    assert "https://example.com/full-story" in section
+    assert "Цитата (если есть)" not in section
+
+
+def test_foreign_prose_stays_out_of_the_file_except_the_original_quote():
+    statement = _statement(
+        language="en",
+        description="The cabinet delayed a new air-defence package.",
+        headline="Air defence delay",
+        event_type="statement",
+        event_place="Brussels",
+        quote_original="The cabinet delayed a new air-defence package.",
+        quote_translation="Правительство отложило новый пакет по противовоздушной обороне.",
+        author_label="Премьер-министр, Имя Фамилия",
+    )
+    review = render_review(
+        [statement],
+        datetime(2026, 11, 3, 15, tzinfo=UTC3),
+        datetime(2026, 11, 4, 15, tzinfo=UTC3),
+    )
+    visible = review.markdown.split("<details>", 1)[0]
+    assert "cabinet" not in visible.lower()
+    assert "Brussels" not in visible
+    assert "Air defence" not in visible
+    assert "Правительство отложило" in visible
+    assert "The cabinet delayed" in review.markdown
+    assert "[к разделу](#b1)" in review.markdown
 
 
 def test_event_group_header_and_archive_sort():

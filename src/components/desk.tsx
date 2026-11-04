@@ -466,10 +466,17 @@ function renderMarkdown(source: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   let index = 0;
   let key = 0;
+  let pendingId = "";
 
   while (index < lines.length) {
     const line = lines[index];
-    if (!line.trim() || /^<a id=/.test(line.trim())) {
+    const anchor = line.trim().match(/^<a id="([^"]+)"><\/a>$/);
+    if (anchor) {
+      pendingId = anchor[1];
+      index += 1;
+      continue;
+    }
+    if (!line.trim()) {
       index += 1;
       continue;
     }
@@ -500,8 +507,10 @@ function renderMarkdown(source: string): ReactNode[] {
       continue;
     }
     if (line.startsWith("# ")) {
+      const id = pendingId;
+      pendingId = "";
       nodes.push(
-        <h2 key={key} className="mt-2 mb-4 text-center text-xl font-semibold">
+        <h2 key={key} id={id || undefined} className="mt-2 mb-4 text-center text-xl font-semibold">
           {line.slice(2)}
         </h2>,
       );
@@ -510,8 +519,10 @@ function renderMarkdown(source: string): ReactNode[] {
       continue;
     }
     if (line.startsWith("## ")) {
+      const id = pendingId;
+      pendingId = "";
       nodes.push(
-        <h3 key={key} className="mt-6 mb-3 text-lg font-semibold">
+        <h3 key={key} id={id || undefined} className="mt-6 mb-3 text-lg font-semibold">
           {line.slice(3)}
         </h3>,
       );
@@ -520,8 +531,10 @@ function renderMarkdown(source: string): ReactNode[] {
       continue;
     }
     if (line.startsWith("### ")) {
+      const id = pendingId;
+      pendingId = "";
       nodes.push(
-        <h4 key={key} className="mt-5 mb-2 text-base font-semibold">
+        <h4 key={key} id={id || undefined} className="mt-5 mb-2 scroll-mt-4 text-base font-semibold">
           {line.slice(4)}
         </h4>,
       );
@@ -585,7 +598,7 @@ function renderMarkdown(source: string): ReactNode[] {
 
 function Inline({ text }: { text: string }) {
   const pieces: ReactNode[] = [];
-  const pattern = /\*\*([^*]+)\*\*|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/\S+)/g;
+  const pattern = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/\S+)/g;
   let last = 0;
   let match: RegExpExecArray | null;
   let piece = 0;
@@ -600,8 +613,23 @@ function Inline({ text }: { text: string }) {
     } else {
       const href = match[3] || match[4];
       const label = match[2] || match[4];
+      const external = /^https?:\/\//i.test(href);
       pieces.push(
-        <a key={piece} href={href} className="break-all text-accent underline" target="_blank" rel="noreferrer">
+        <a
+          key={piece}
+          href={href}
+          className="break-all text-accent underline"
+          target={external ? "_blank" : undefined}
+          rel={external ? "noreferrer" : undefined}
+          onClick={
+            href.startsWith("#")
+              ? (event) => {
+                  event.preventDefault();
+                  document.getElementById(href.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }
+              : undefined
+          }
+        >
           {label}
         </a>,
       );
