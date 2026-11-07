@@ -1,0 +1,42 @@
+{
+  "manifest_version": "1.0",
+  "created_at_utc3": "2026-11-07T20:50:11+03:00",
+  "locked_commit_sha": "52d6a81f3118844db80191f9609f3599a973665c",
+  "files": [
+    {
+      "id": "sources",
+      "path": "originals/Источники_новостного_агента_final_a1.xlsx",
+      "sha256": "36c64f85663feaed624905ecb0accd7935191e03c946e9de4dbe1fa09367f91e",
+      "size_bytes": 40160,
+      "added_at_utc3": "2026-11-07T20:50:11+03:00"
+    },
+    {
+      "id": "rules_selection",
+      "path": "originals/Правила отбора_news_a1.2.docx",
+      "sha256": "ceba271137a9b243fc969fa828ff823ad9e45803854653578ba2ead8a0a37bc6",
+      "size_bytes": 36516,
+      "added_at_utc3": "2026-11-07T20:50:11+03:00"
+    },
+    {
+      "id": "rules_file1",
+      "path": "originals/Правила формирования файла №1.docx",
+      "sha256": "c14a9897f5501c01bf26508ab28806a42723b73abb694d88232e4201fd962259",
+      "size_bytes": 28911,
+      "added_at_utc3": "2026-11-07T20:50:11+03:00"
+    },
+    {
+      "id": "persons",
+      "path": "originals/Справочник_персон_final_a1.xlsx",
+      "sha256": "92a10649f6cc5bc7be49af6f3e8d30012128d56255ed0272d7337bcb919573a8",
+      "size_bytes": 26683,
+      "added_at_utc3": "2026-11-07T20:50:11+03:00"
+    },
+    {
+      "id": "topics",
+      "path": "originals/Темы для отбора_a1.docx",
+      "sha256": "bc026d33d7989cf8820240bdbb1d25969862216dcabd41dd21f18819e1cc6d97",
+      "size_bytes": 29910,
+      "added_at_utc3": "2026-11-07T20:50:11+03:00"
+    }
+  ]
+}

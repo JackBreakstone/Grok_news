@@ -109,6 +109,15 @@ def main(argv: list[str] | None = None) -> int:
         }
     )
     write_status(status_path, state)
+    from news_agent.skills.originals_lock import audit_markdown
+
+    decision = audit_markdown(review.markdown, run_id=status_path.stem)
+    if not decision.get("emit_allowed"):
+        state["markdown"] = ""
+        state["message"] = "Аудит оригиналов: " + decision.get("audit_status", "FAIL")
+        state["error"] = "; ".join(decision.get("notes") or [])[:500]
+        write_status(status_path, state)
+        return 0
     archive_review(status_path, review.markdown)
     publish_markdown(period_stem(args.since[:16], args.until[:16]), report, "Сохранить служебный отчёт.", folder="news_agent/reports")
     return 0
@@ -132,10 +141,12 @@ def service_report(since: str, until: str, stats: dict, review, statements: int,
         f"Период: {since.replace('T', ' ')} — {until.replace('T', ' ')} мск",
         "",
         f"Источников просмотрено: {stats.get('checked', 0)}",
+        "Маршрут сбора: сначала приоритет 1 и RSS; Россия и Беларусь в маршрут не входят.",
         f"Не открылись: {stats.get('failed', 0)}",
         f"Материалов в периоде: {stats.get('items', 0)}",
         f"В файл прошло: {statements}",
         f"Отсеяно: {len(review.dropped)}",
+        "Навыки прогона: маршрут по реестру, запросы, фильтр персон, дословная цитата, защита от склейки, поиск первоисточника (сайт, Google, YouTube), говорящий, антифейк, сверка с оригиналами правил.",
     ]
     if top:
         lines.append(f"Частые причины отсева: {top}")
