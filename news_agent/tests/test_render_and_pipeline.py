@@ -237,7 +237,9 @@ def test_two_stage_update_and_dry_run(tmp_path, demo_items):
     until = datetime(2026, 11, 4, 15, 0, tzinfo=UTC3)
     zel = [item for item in demo_items if item["item_id"] in {"zel-tg", "zel-official"}]
     dry = run_agent(database=str(db), since=since, until=until, items=zel, llm_mode="mock", dry_run=True)
-    assert "ПЕРВИЧНЫЙ ИСТОЧНИК (ОПЕРАТИВНО)" in dry.markdown
+    assert dry.markdown.count("\n### ") == 1
+    assert "https://t.me/V_Zelenskiy_official/9001" in dry.markdown
+    assert "Ми фіксуємо пошкодження" in dry.markdown
     from news_agent.storage import Storage
 
     storage = Storage(db)
@@ -286,7 +288,7 @@ def test_same_speech_in_another_case_is_not_printed_again():
     assert "ПРЯМАЯ РЕЧЬ" not in review.markdown
 
 
-def test_fuller_archive_speech_becomes_the_quote_and_the_new_link_stays():
+def test_fuller_archive_speech_is_not_printed_again():
     short = "Европа продолжит военную помощь Украине и не оставит Киев без снарядов."
     full = (
         "Европа продолжит военную помощь Украине и не оставит Киев без снарядов, "
@@ -315,13 +317,8 @@ def test_fuller_archive_speech_becomes_the_quote_and_the_new_link_stays():
             }
         ],
     )
-    speech = review.markdown.split("**ПРЯМАЯ РЕЧЬ (перевод):**", 1)[1].split("**Отсылки:**", 1)[0]
-    assert full in speech
-    assert "https://example.com/full-story" in review.markdown
-    assert "https://www.elysee.fr/macron/rechi" in review.markdown
-    assert "более полный текст, обзор [10:00; 03.11.2026 - 12:00; 03.11.2026]" in review.markdown
-    assert "Основа — более полный текст из обзора [10:00; 03.11.2026 - 12:00; 03.11.2026]." in review.markdown
-    assert "Уже было" not in review.markdown
+    assert "ПРЯМАЯ РЕЧЬ" not in review.markdown
+    assert "Уже было в обзоре [10:00; 03.11.2026 - 12:00; 03.11.2026]." in review.markdown
 
 
 def test_different_event_is_not_the_same_speech():

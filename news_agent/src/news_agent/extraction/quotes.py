@@ -59,20 +59,34 @@ def drop_news_rail(text: str | None) -> str:
     return source[:cut].rstrip()
 
 
-_SITE_MENU = re.compile(r"skip to main content|skip to content", re.IGNORECASE)
+_SITE_MENU = re.compile(
+    r"skip to main content|skip to content|go to main content|go to navigation|notice about cookies|accept all cookies",
+    re.IGNORECASE,
+)
 _SITE_FOOT = re.compile(
     r"\n\s*Agenda\s*\n\s*There are no items yet\b|\n\s*copyright\b|\n\s*all rights reserved\b",
+    re.IGNORECASE,
+)
+_CHROME_LINE = re.compile(
+    r"cookie|privacy polic|accept all|manage cookies|skip to |go to navigation|go to main content|go to search|go to footer",
     re.IGNORECASE,
 )
 
 
 def drop_site_menu(text: str | None) -> str:
-    """A 'skip to content' link means the page menu was saved instead of the statement."""
+    """A menu, a 'skip to content' link or a cookie banner is not the statement."""
     source = text or ""
-    if not _SITE_MENU.search(source[:2500]):
+    if not _SITE_MENU.search(source[:4000]):
         return source
     lines = source.splitlines()
-    start = next((index for index, line in enumerate(lines) if len(line.strip()) >= 140), None)
+    start = next(
+        (
+            index
+            for index, line in enumerate(lines)
+            if len(line.strip()) >= 140 and not _CHROME_LINE.search(line)
+        ),
+        None,
+    )
     if start is None:
         return source
     body = "\n".join(lines[start:]).strip()
@@ -84,6 +98,7 @@ def drop_site_menu(text: str | None) -> str:
         for line in body.splitlines()
         if line.strip().lower() not in {"publicat:", "publicat"}
         and not re.match(r"^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d", line.strip())
+        and not _CHROME_LINE.search(line)
     ]
     return "\n".join(kept).strip() or source
 

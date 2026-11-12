@@ -5,7 +5,7 @@ import re
 from news_agent.extraction.quotes import strip_wrapping_quotes
 from news_agent.models import ReviewDocument, Statement
 from news_agent.nlp.base import detect_language, real_sentences
-from news_agent.rules.repeats import adopt_fuller, classify_prior, note_shorter_prior
+from news_agent.rules.repeats import classify_prior, note_shorter_prior
 from news_agent.rules.sorting import context_sort_key, select_highlights, statement_sort_key
 from news_agent.timeutil import fmt_bound, fmt_heading, fmt_hm, fmt_ref, same_utc3_clock
 
@@ -292,23 +292,19 @@ def render_review(
     fresh_main: list[Statement] = []
     for item in main:
         kind, prior = classify_prior(item, priors or [])
-        if kind == "same" and prior is not None:
+        if kind in {"same", "fuller"} and prior is not None:
             known.append((item, str(prior["review"])))
         else:
-            if kind == "fuller" and prior is not None:
-                adopt_fuller(item, prior)
-            elif kind == "shorter" and prior is not None:
+            if kind == "shorter" and prior is not None:
                 note_shorter_prior(item, prior)
             fresh_main.append(item)
     fresh_context: list[Statement] = []
     for item in context:
         kind, prior = classify_prior(item, priors or [])
-        if kind == "same" and prior is not None:
+        if kind in {"same", "fuller"} and prior is not None:
             known.append((item, str(prior["review"])))
         else:
-            if kind == "fuller" and prior is not None:
-                adopt_fuller(item, prior)
-            elif kind == "shorter" and prior is not None:
+            if kind == "shorter" and prior is not None:
                 note_shorter_prior(item, prior)
             fresh_context.append(item)
     context_sorted = sorted(fresh_context, key=context_sort_key)

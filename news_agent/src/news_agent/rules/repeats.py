@@ -342,9 +342,60 @@ def _shown_text(statement) -> str:
 
 
 def _prior_text(prior: dict) -> str:
-    parts = [prior.get("translation") or "", prior.get("original") or ""]
-    text = " ".join(part for part in parts if part).strip()
-    return text or prior.get("speech") or ""
+    translation = (prior.get("translation") or "").strip()
+    original = (prior.get("original") or "").strip()
+    if translation and original:
+        if len(content_stems(original)) > len(content_stems(translation)):
+            return original
+        return translation
+    return translation or original or prior.get("speech") or ""
+
+
+def copy_ratio(left: str, right: str) -> float:
+    a = content_stems(left)
+    b = content_stems(right)
+    if not a or not b:
+        return 0.0
+    short, long = (a, b) if len(a) <= len(b) else (b, a)
+    return _cover(short, long)
+
+
+def same_wording(left: str, right: str) -> bool:
+    """True when two texts are one speech: a copy, or the same speech in another language."""
+    if copy_ratio(left, right) >= 0.75:
+        a = content_stems(left)
+        b = content_stems(right)
+        short, long = (a, b) if len(a) <= len(b) else (b, a)
+        if len(short) >= 12 and not (len(short) < 25 and len(long) > len(short) * 3):
+            return True
+    shared = _marks(left) & _marks(right)
+    numbers = {token for token in shared if token.isdigit() and not 1900 <= int(token) <= 2100}
+    words = {token for token in shared if not token.isdigit() and len(token) >= 8}
+    return bool(numbers) and bool(words)
+
+
+def _cover(short: list[str], long: list[str]) -> float:
+    bag: dict[str, int] = {}
+    for stem in long:
+        bag[stem] = bag.get(stem, 0) + 1
+    hit = 0
+    for stem in short:
+        if bag.get(stem, 0):
+            bag[stem] -= 1
+            hit += 1
+    return hit / len(short) if short else 0.0
+
+
+_MARK = re.compile(r"\b\d{2,}\b|[A-Za-z][\w’'-]{5,}")
+_COMMON_MARKS = {
+    "ukraine", "ukrainian", "russia", "russian", "europe", "european",
+    "president", "minister", "https", "http", "zelensky", "zelenskyy",
+    "putin", "today", "people", "country", "government", "starlink",
+}
+
+
+def _marks(text: str) -> set[str]:
+    return {item.group(0).lower() for item in _MARK.finditer(text or "")} - _COMMON_MARKS
 
 
 def _same_speech(new_stems: list[str], prior_stems: list[str]) -> bool:

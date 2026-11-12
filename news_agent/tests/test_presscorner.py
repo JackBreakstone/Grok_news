@@ -53,3 +53,76 @@ Copyright © 2026.
     assert "solidaritatea Republicii Moldova cu Ucraina" in text
     assert "Copyright" not in text
     assert drop_site_menu("The minister said the corridor stays open.") == "The minister said the corridor stays open."
+
+
+def test_a_cookie_banner_is_not_the_statement():
+    page = """50 world leaders will meet
+A notice about cookies
+This website uses cookies to collect information about how you use this site. This information is used to make the website work as well as possible.
+Accept all cookies
+menu
+Taoiseach Micheál Martin today hosts the ninth summit of the European Political Community and said Ireland will keep supporting Ukraine through Russia's war of aggression.
+"""
+    text = drop_site_menu(page)
+    assert "notice about cookies" not in text.lower()
+    assert "supporting Ukraine" in text
+    assert text.startswith("Taoiseach")
+
+
+def test_a_repost_of_the_same_speech_is_one_section():
+    from datetime import datetime
+
+    from news_agent.models import Draft
+    from news_agent.runner import _fold_same_speech
+    from news_agent.timeutil import UTC3
+
+    speech = (
+        "Були доповіді міністра оборони. Наші підрозділи фіксують збої Starshield "
+        "на рівні 161 кілометр на годину вздовж лінії фронту."
+    )
+    when = datetime(2026, 11, 12, 12, 3, tzinfo=UTC3)
+    own = Draft(
+        item_id="1",
+        source_name="Зеленский",
+        url="https://x.com/a",
+        text=speech,
+        quote=speech,
+        quote_valid=True,
+        person_name="Владимир Зеленский",
+        published_at=when,
+    )
+    copy = Draft(
+        item_id="2",
+        source_name="Минобороны",
+        url="https://t.me/mod",
+        text=speech,
+        quote=speech,
+        quote_valid=True,
+        organ_name="Минобороны",
+        published_at=when.replace(minute=12),
+    )
+    english = Draft(
+        item_id="3",
+        source_name="Guardian",
+        url="https://guardian.example/star",
+        text="Systematic speed restrictions are being imposed on Starshield, limiting it to 161 kilometers per hour across the front.",
+        quote="Systematic speed restrictions are being imposed on Starshield, limiting it to 161 kilometers per hour across the front.",
+        quote_valid=True,
+        person_name="Владимир Зеленский",
+        published_at=when.replace(hour=13),
+    )
+    other = Draft(
+        item_id="4",
+        source_name="Зеленский",
+        url="https://x.com/b",
+        text="Совсем другое заявление о переговорах в Дублине и о помощи Европе Украине зимой этого года.",
+        quote="Совсем другое заявление о переговорах в Дублине и о помощи Европе Украине зимой этого года.",
+        quote_valid=True,
+        person_name="Владимир Зеленский",
+        published_at=when.replace(hour=15),
+    )
+    folded = _fold_same_speech([own, copy, english, other])
+    urls = {item.url for item in folded}
+    assert urls == {"https://x.com/a", "https://x.com/b"}
+    base = next(item for item in folded if item.url == "https://x.com/a")
+    assert {ref["url"] for ref in base.sibling_refs} == {"https://t.me/mod", "https://guardian.example/star"}

@@ -12,8 +12,9 @@ from news_agent.nlp.base import MockLLM, NoneLLM, real_sentences
 from news_agent.nlp.live import LiveLLM
 from news_agent.pipeline import merge_statement, resolve_period
 from news_agent.rendering.markdown import prose_is_russian, render_review
-from news_agent.rules.engine import evaluate, find_source, uncertain_on_topic
+from news_agent.rules.engine import evaluate, find_source, note_discrepancy, uncertain_on_topic
 from news_agent.rules.reconstruct import reconstruct_quotes
+from news_agent.rules.repeats import copy_ratio, same_wording
 from news_agent.rules.speech import mark_serial_parts, stitch_threads
 from news_agent.rules.who import is_excluded_country, match_person
 from news_agent.seed import load_catalog
@@ -135,6 +136,7 @@ def run_agent(
         note_known_form(draft)
         purge_mixed_speech(draft)
     drafts = _collapse_echoes(drafts)
+    drafts = _fold_same_speech(drafts)
     for draft in drafts:
         if not draft.description or _chrome(draft.description):
             if draft.quote and (_handleish(draft.title) or _chrome(draft.title)):
@@ -335,6 +337,69 @@ def _collapse_echoes(drafts: list) -> list:
         base.sibling_refs = refs
         kept.append(base)
     return rest + kept
+
+
+def _fold_same_speech(drafts: list) -> list:
+    """One speech is one section. A repost, a translation or a copy goes to the references."""
+    ordered = sorted(
+        drafts,
+        key=lambda draft: (
+            0 if draft.person_name else 1,
+            -(len(draft.quote or draft.text or "")),
+            draft.published_at or datetime.min.replace(tzinfo=UTC3),
+        ),
+    )
+    used: set[int] = set()
+    kept = []
+    for index, draft in enumerate(ordered):
+        if index in used or draft.forbidden:
+            continue
+        cluster = [draft]
+        for other_index, other in enumerate(ordered):
+            if other_index <= index or other_index in used or other.forbidden:
+                continue
+            if not _one_speech(draft, other):
+                continue
+            cluster.append(other)
+            used.add(other_index)
+        refs = list(draft.sibling_refs)
+        seen = {item.get("url") for item in refs}
+        for extra in cluster[1:]:
+            if extra.url and extra.url not in seen:
+                refs.append(
+                    {
+                        "source_name": extra.source_name,
+                        "url": extra.url,
+                        "published_at": extra.published_at.isoformat() if extra.published_at else None,
+                        "note": "повтор той же речи",
+                    }
+                )
+                seen.add(extra.url)
+            if extra.person_name and extra.person_name == draft.person_name and extra.url != draft.url:
+                stamp = extra.published_at.strftime("%H:%M, %d.%m.%Y") if extra.published_at else ""
+                line = f"ПЕРВИЧНЫЙ ИСТОЧНИК (ОПЕРАТИВНО): {extra.source_name}, {stamp}, UTC+3, {extra.url}"
+                if line not in (draft.ref_note or ""):
+                    draft.ref_note = f"{draft.ref_note}; {line}" if draft.ref_note else line
+            ratio = copy_ratio(draft.quote or draft.text or "", extra.quote or extra.text or "")
+            if 0.75 <= ratio < 0.98:
+                line = note_discrepancy(draft.source_name, extra.source_name)
+                if line not in (draft.ref_note or ""):
+                    draft.ref_note = f"{draft.ref_note}; {line}" if draft.ref_note else line
+        draft.sibling_refs = refs
+        kept.append(draft)
+    return kept
+
+
+def _one_speech(left, right) -> bool:
+    if not (left.quote_valid or right.quote_valid):
+        return False
+    sample = (left.quote or left.text or "").strip()
+    other = (right.quote or right.text or "").strip()
+    if len(sample) < 40 or len(other) < 40 or not same_wording(sample, other):
+        return False
+    if not left.published_at or not right.published_at:
+        return True
+    return abs((left.published_at - right.published_at).total_seconds()) <= 18 * 3600
 
 
 def _plain_title(value: str) -> str:
