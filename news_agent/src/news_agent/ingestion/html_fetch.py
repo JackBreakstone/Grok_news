@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import threading
 import time
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -63,6 +63,46 @@ def html_to_text(html: str) -> str:
         return drop_site_menu(soup.get_text("\n", strip=True))
     except (ImportError, ValueError):
         return ""
+
+
+_PRIMARY_HOST = (
+    "x.com",
+    "twitter.com",
+    "t.me",
+    "youtube.com",
+    "youtu.be",
+    "facebook.com",
+    "instagram.com",
+)
+
+
+def cited_primary_links(html: str, page_url: str, limit: int = 6) -> list[str]:
+    """Links inside a media article that point at the speaker's own page. O-7.1."""
+    try:
+        from bs4 import BeautifulSoup
+    except ImportError:
+        return []
+    soup = BeautifulSoup(html or "", "html.parser")
+    page_host = urlparse(page_url or "").netloc.lower().removeprefix("www.")
+    found: list[str] = []
+    for node in soup.select("a[href]"):
+        href = urljoin(page_url or "", node.get("href") or "").split("#", 1)[0].strip()
+        parsed = urlparse(href)
+        if parsed.scheme not in {"http", "https"}:
+            continue
+        host = parsed.netloc.lower().removeprefix("www.")
+        if not host or host == page_host or href.rstrip("/") == (page_url or "").rstrip("/"):
+            continue
+        official = host.endswith(".gov") or host.endswith(".gov.ua") or host.endswith(".gov.uk")
+        official = official or any(token in host for token in ("europa.eu", "nato.int", "president", "bund.de", "elysee.fr", "gov.ie"))
+        social = host in _PRIMARY_HOST or host.endswith(".x.com")
+        if not official and not social:
+            continue
+        if href not in found:
+            found.append(href)
+        if len(found) >= limit:
+            break
+    return found
 
 
 def strip_html(value: str) -> str:

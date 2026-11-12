@@ -138,3 +138,16 @@ def test_a_russian_sentence_with_a_long_link_is_still_russian():
     )
     assert detect_language(text) == "ru"
     assert prose_is_russian(text)
+
+
+def test_a_media_article_keeps_the_link_to_the_original():
+    from news_agent.ingestion.html_fetch import cited_primary_links
+
+    html = (
+        "<html><body><p>The minister spoke in Dublin.</p>"
+        "<a href=\"https://x.com/kajakallas/status/2120871809247568162\">post</a>"
+        "<a href=\"https://www.theguardian.com/world/live/other\">same site</a>"
+        "</body></html>"
+    )
+    links = cited_primary_links(html, "https://www.theguardian.com/world/story")
+    assert links == ["https://x.com/kajakallas/status/2120871809247568162"]

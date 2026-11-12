@@ -39,6 +39,28 @@ def test_uncertain_on_topic_is_context_and_excluded_authors_stay_out():
     assert extra.main_topic
     excluded = draft.model_copy(update={"item_id": "lavrov", "country": "Россия", "person_name": "Сергей Лавров"})
     assert uncertain_on_topic(excluded, catalog) is None
+    salary = draft.model_copy(
+        update={
+            "item_id": "salary",
+            "title": "РБК-Украина — все новости",
+            "text": "После 35 лет зарплатные ожидания кандидатов почти не растут.",
+            "description": "После 35 лет зарплатные ожидания кандидатов почти не растут.",
+            "topics": ["T-3.38"],
+        }
+    )
+    assert uncertain_on_topic(salary, catalog) is None
+    putin = draft.model_copy(
+        update={
+            "item_id": "putin",
+            "person_name": "",
+            "country": "",
+            "title": "Переговоры",
+            "text": "Полное заявление Путина о том, что в случае размещения западных войск в Украине РФ нанесет удары.",
+            "description": "Полное заявление Путина о том, что в случае размещения западных войск в Украине РФ нанесет удары.",
+            "topics": ["T-3.3"],
+        }
+    )
+    assert uncertain_on_topic(putin, catalog) is None
 
 
 def test_quote_must_be_substring_after_whitespace_normalization():
@@ -321,7 +343,7 @@ def test_reconstruction_keeps_only_words_that_have_an_address():
     assert any(item.item_id == "peace" for item in result)
     assert any(item.item_id == "retell" and item.material_hint == "C" and not item.quote for item in result)
     assert any(item.item_id == "conflict" for item in result)
-    assert "Карта:" in (speech.ref_note or "")
+    assert "Карта:" not in (speech.ref_note or "")
 
 
 def test_nato_is_not_nosatyi_and_office_names_the_country():

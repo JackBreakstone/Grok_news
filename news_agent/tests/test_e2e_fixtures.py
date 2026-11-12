@@ -57,7 +57,8 @@ def test_fixture_review_matches_file_spec(tmp_path, demo_items):
 
     highlights = text.split("## Главное за период", 1)[1].split("\n### ", 1)[0]
     bullets = [line for line in highlights.splitlines() if line.startswith("- [")]
-    assert len(bullets) == len([line for line in text.splitlines() if line.startswith("### [")])
+    main_md = text.split("## Дополнительный контекст", 1)[0]
+    assert len(bullets) == len([line for line in main_md.splitlines() if line.startswith("### [")])
     assert "Фон дер Ляйен" in bullets[0]
     assert "Туск" in bullets[1]
     assert "Зеленский" in bullets[2]

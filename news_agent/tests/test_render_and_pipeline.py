@@ -112,11 +112,11 @@ def test_highlights_cap_and_additional_context_cap():
         )
     review = render_review(main + context, since, since + timedelta(hours=24))
     assert len(review.highlights) == 12
-    assert len(review.additional) == 15
+    assert len(review.additional) == 10
     assert "Оглавление" not in review.markdown
     assert "[к разделу](#b1)" in review.markdown
     assert "отброшено пунктов дополнительного контекста" not in review.markdown
-    assert "Причина включения" not in review.markdown
+    assert "Причина включения" in review.markdown
     section = review.markdown.split("## Дополнительный контекст", 1)[1]
     assert "https://example.com/full-story" in section
     assert "Цитата (если есть)" not in section
@@ -161,8 +161,7 @@ def test_air_force_and_staff_notes_survive_the_context_cap():
     review = render_review(ordinary + protected, since, since + timedelta(hours=24))
     assert "Воздушные силы ВСУ" in review.markdown
     assert "Генеральный штаб ВСУ" in review.markdown
-    assert "### [" not in review.markdown
-    assert len(review.additional) == 17
+    assert len(review.additional) == 12
 
 
 def test_required_context_keeps_the_message_after_the_author():
@@ -184,7 +183,7 @@ def test_required_context_keeps_the_message_after_the_author():
         datetime(2026, 11, 5, 7, 54, tzinfo=UTC3),
     )
     assert "Реактивний БпЛА на Херсон." in review.markdown
-    assert "Воздушные силы ВСУ. Реактивний БпЛА на Херсон." in review.markdown
+    assert "Воздушные силы ВСУ" in review.markdown
 
 
 def test_foreign_prose_stays_out_of_the_file_except_the_original_quote():

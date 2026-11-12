@@ -115,10 +115,6 @@ def _remember(draft, parts: list) -> None:
     if not rows and (draft.quote or "").strip() and quote_is_substring(draft.quote, draft.text or ""):
         rows.append(_row(draft, draft.quote.strip()))
     draft.source_map = rows
-    for row in rows:
-        line = _line(row)
-        if line and line not in (draft.ref_note or ""):
-            draft.ref_note = (draft.ref_note + "; " if draft.ref_note else "") + line
 
 
 def _row(draft, speech: str) -> dict:
@@ -131,11 +127,6 @@ def _row(draft, speech: str) -> dict:
         "time": fmt_ref(draft.statement_at or draft.published_at),
         "url": draft.url or "",
     }
-
-
-def _line(row: dict) -> str:
-    fragment = row["fragment"]
-    return f"Карта: «{fragment}» — {row['source']}, тип {row['type']}, {row['time']}, {row['url']}"
 
 
 def _day(draft):

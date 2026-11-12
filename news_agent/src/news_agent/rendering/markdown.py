@@ -11,7 +11,7 @@ from news_agent.timeutil import fmt_bound, fmt_heading, fmt_hm, fmt_ref, same_ut
 
 TYPE_LETTER = {"A": "А", "B": "Б", "C": "В"}
 _URL = re.compile(r"https?://\S+")
-_CONTEXT_LIMIT = 15
+_CONTEXT_LIMIT = 10
 
 
 def group_statements(statements: list[Statement]) -> list[list[Statement]]:
@@ -32,12 +32,19 @@ def group_statements(statements: list[Statement]) -> list[list[Statement]]:
     return groups
 
 
+def _public_note(note: str) -> str:
+    """File №1 has no «Карта» section. That line is an internal assembly trace."""
+    parts = [part.strip() for part in (note or "").split(";")]
+    kept = [part for part in parts if part and not part.lower().startswith("карта:")]
+    return "; ".join(kept)
+
+
 def render_refs(statement: Statement) -> str:
     """O-2.7. Full URLs, no reprinted body."""
     lines = ["**Отсылки:**", ""]
     for ref in statement.refs:
         when = fmt_ref(ref.published_at or statement.statement_time or statement.published_at)
-        note = f" — {ref.note}" if ref.note else ""
+        note = f" — {_public_note(ref.note)}" if _public_note(ref.note) else ""
         lines.append(f"- {ref.source_name}, {when}, {ref.url}{note}")
     if len(lines) == 2:
         lines.append("- источник не указан")
@@ -260,21 +267,35 @@ def render_statement_block(statement: Statement, anchor: str) -> str:
         "",
         render_refs(statement),
         "",
-        f"**Служебное:** {'; '.join(statement.service_notes) if statement.service_notes else '—'}",
+        f"**Служебное:** {_public_note('; '.join(statement.service_notes)) or '—'}",
     ]
     return "\n".join(lines)
 
 
 def _context_block(statement: Statement) -> str:
-    count = 1 if statement.context_required else 3
-    prose = _first_sentences(_russian_description(statement, sentences=count), count)
-    author = _ru_piece(statement.author_label)
-    if author and author not in prose:
-        combined = f"{author}. {prose}".strip()
-        prose = combined if statement.context_required else _first_sentences(combined, count)
+    """File №1 §4.3. A short note, only for a case the rules name."""
+    clock = _clock(statement)
+    author = _ru_piece(statement.author_label) or statement.author_label or "Источник"
+    headline = _russian_headline(statement) or "Сообщение по теме мониторинга"
+    reason = (statement.context_reason or "").strip() or "а — сообщение по теме мониторинга"
+    prose = _first_sentences(_russian_description(statement, sentences=2), 2)
     ref = statement.refs[0] if statement.refs else None
+    when = fmt_ref(ref.published_at) if ref and ref.published_at else fmt_heading(clock)
+    source = ref.source_name if ref and ref.source_name else author
     link = ref.url if ref and ref.url else "Источник не указан."
-    return "\n".join([prose, "", link])
+    lines = [
+        f"### [{fmt_heading(clock)}] — {author} — {headline}",
+        "",
+        f"**Причина включения:** {reason}",
+        "",
+        f"**Описание:** {prose or 'Краткое содержание в источнике не выделено.'}",
+        "",
+    ]
+    quote = (statement.context_quote or "").strip()
+    if quote and statement.material_type != "C":
+        lines.extend([f"**Цитата (если есть):** «{strip_wrapping_quotes(quote)}»", ""])
+    lines.append(f"**Ссылка:** {source}, {when}, {link}")
+    return "\n".join(lines)
 
 
 def render_review(
@@ -375,7 +396,7 @@ def render_review(
                     "speech": _speech_preview(statement),
                     "original": statement.quote_original or statement.paraphrase_original or "",
                     "language": statement.language,
-                    "service": "; ".join(statement.service_notes) if statement.service_notes else "—",
+                    "service": _public_note("; ".join(statement.service_notes)) or "—",
                     "event": _event_line(statement),
                     "refs": [ref.url for ref in statement.refs],
                 }

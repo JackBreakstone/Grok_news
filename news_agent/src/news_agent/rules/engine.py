@@ -697,11 +697,24 @@ def statements_quotes_differ(left: str | None, right: str | None) -> bool:
     return not quotes_compatible(left, right) and bool(norm_ws(left) and norm_ws(right))
 
 
-def uncertain_on_topic(draft: Draft, catalog: Catalog) -> Statement | None:
-    """A news item that matches a monitoring topic but did not clear the statement rules.
+def _is_russian_official_report(text: str, draft: Draft) -> bool:
+    """A wire whose speaker is a Russian or Belarusian official is not a monitored statement."""
+    if draft.person_name and not is_excluded_country(draft.country or ""):
+        return False
+    return bool(
+        re.search(
+            r"заявлени[ея]\s+путин|путин\s+заявил|путин\s+сказал|владимир\s+путин|"
+            r"лавров\s+заявил|лукашенко\s+заявил",
+            text or "",
+            re.IGNORECASE,
+        )
+    )
 
-    Topics outrank the other gates: such an item is a short additional-context note, not a drop
-    and not a main-file block. Forbidden sources and Russia/Belarus authors stay out.
+
+def uncertain_on_topic(draft: Draft, catalog: Catalog) -> Statement | None:
+    """A leftover wire enters additional context only when its own words are on the topic list.
+
+    The outlet name, the page headline and a model tag are not enough. File №1 §4 is not a dump.
     """
     source = find_source(catalog, draft)
     if routine_feed(draft, source):
@@ -714,11 +727,15 @@ def uncertain_on_topic(draft: Draft, catalog: Catalog) -> Statement | None:
         person = match_person(draft.person_name, catalog.persons)
         if person and is_excluded_country(person.country_org):
             return None
-    short = " ".join(filter(None, [draft.title, draft.description, draft.quote, draft.paraphrase]))
-    if draft.outside_topic or not mentions_subject(short):
+    short = " ".join(
+        filter(None, [draft.quote, draft.paraphrase, draft.description, draft.text])
+    )
+    if not short or not mentions_subject(short):
         return None
-    topics = classify_topics(short, draft.topics or None)
+    topics = classify_topics(short)
     if not topics:
+        return None
+    if _is_russian_official_report(short, draft):
         return None
     main_topic, tags = split_main_and_tags(topics)
     title = topic_title(main_topic)

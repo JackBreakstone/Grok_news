@@ -12,6 +12,7 @@ import httpx
 from news_agent.ingestion.google_news import recover_open_copy
 from news_agent.ingestion.html_fetch import (
     RateLimiter,
+    cited_primary_links,
     fetch_presscorner_statement,
     html_to_text,
     looks_like_paywall,
@@ -344,6 +345,9 @@ def _fetch_article(item, client, robots, limiter, stats, user_agent) -> dict | N
     official = fetch_presscorner_statement(str(response.url), client, str(item.get("text") or ""))
     if official and len(official) > len(text):
         text = official
+    links = cited_primary_links(response.text, str(response.url))
+    if links:
+        text = text + "\n" + "\n".join(links)
     if len(text) > len(item.get("text") or ""):
         item = dict(item)
         item["text"] = text
@@ -385,6 +389,9 @@ def _linked_articles(html, page_url, source, client, robots, limiter, limit, sin
         if not _in_window(published, since, until):
             continue
         text = html_to_text(response.text)
+        links = cited_primary_links(response.text, str(response.url))
+        if links:
+            text = text + "\n" + "\n".join(links)
         if len(text) < 80:
             continue
         items.append(
