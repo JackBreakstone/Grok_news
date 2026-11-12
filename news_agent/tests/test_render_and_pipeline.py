@@ -288,6 +288,37 @@ def test_same_speech_in_another_case_is_not_printed_again():
     assert "ПРЯМАЯ РЕЧЬ" not in review.markdown
 
 
+def test_a_speech_is_printed_again_when_it_gains_words():
+    old = "Европа продолжит военную помощь Украине и не оставит Киев без снарядов в эту зиму."
+    new = old + " Сегодня к поставкам добавятся системы противовоздушной обороны."
+    statement = _statement(
+        person_name="Эммануэль Макрон",
+        author_label="Президент Франции, Эммануэль Макрон",
+        quote_original=new,
+        quote_translation=new,
+        description="Макрон добавил к прежней речи поставки противовоздушной обороны.",
+    )
+    review = render_review(
+        [statement],
+        datetime(2026, 11, 4, 15, tzinfo=UTC3),
+        datetime(2026, 11, 4, 18, tzinfo=UTC3),
+        priors=[
+            {
+                "review": "[16:00; 04.11.2026 - 18:00; 04.11.2026]",
+                "who": "Президент Франции, Эммануэль Макрон",
+                "speech": old.lower(),
+                "translation": old,
+                "original": "",
+                "event": "",
+                "urls": [],
+            }
+        ],
+    )
+    assert "системы противовоздушной обороны" in review.markdown
+    assert "этих слов не было" in review.markdown
+    assert "Уже было" not in review.markdown
+
+
 def test_fuller_archive_speech_is_not_printed_again():
     short = "Европа продолжит военную помощь Украине и не оставит Киев без снарядов."
     full = (

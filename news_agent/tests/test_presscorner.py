@@ -126,3 +126,15 @@ def test_a_repost_of_the_same_speech_is_one_section():
     assert urls == {"https://x.com/a", "https://x.com/b"}
     base = next(item for item in folded if item.url == "https://x.com/a")
     assert {ref["url"] for ref in base.sibling_refs} == {"https://t.me/mod", "https://guardian.example/star"}
+
+
+def test_a_russian_sentence_with_a_long_link_is_still_russian():
+    from news_agent.nlp.base import detect_language
+    from news_agent.rendering.markdown import prose_is_russian
+
+    text = (
+        "Финляндия вносит вклад в восстановление Украины через программу SISU. Пресс-релиз "
+        "https://um.fi/aktuellt/-/asset_publisher/gc654PySnjTX/content/suomi-vahvistaa-ukrainan-jalleenrakennusta-sisu-ohjelmalla"
+    )
+    assert detect_language(text) == "ru"
+    assert prose_is_russian(text)

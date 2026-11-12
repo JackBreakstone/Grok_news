@@ -12,8 +12,11 @@ _ABBR_END = re.compile(
 )
 
 
+_URL = re.compile(r"https?://\S+")
+
+
 def detect_language(text: str) -> str:
-    sample = text or ""
+    sample = _URL.sub(" ", text or "")
     letters = [ch for ch in sample if ch.isalpha()]
     if not letters:
         return "und"

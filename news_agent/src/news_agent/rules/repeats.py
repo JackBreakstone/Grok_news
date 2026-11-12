@@ -202,6 +202,10 @@ def classify_prior(statement, priors: list[dict]) -> tuple[str, dict | None]:
         prior_stems = content_stems(prior_text)
         if not _same_speech(new_stems, prior_stems):
             continue
+        fresh = [stem for stem in new_stems if stem not in set(prior_stems)]
+        if len(fresh) >= 2:
+            best_shorter = best_shorter or prior
+            continue
         new_size = len(new_stems)
         prior_size = len(prior_stems)
         cased = (prior.get("translation") or prior.get("original") or "").strip()
@@ -273,7 +277,15 @@ def adopt_fuller(statement, prior: dict) -> None:
 
 
 def note_shorter_prior(statement, prior: dict) -> None:
-    note = f"В обзоре {prior['review']} эта речь короче. Основа — сегодняшний текст."
+    fresh = [
+        stem
+        for stem in content_stems(_shown_text(statement))
+        if stem not in set(content_stems(_prior_text(prior)))
+    ]
+    if len(fresh) >= 2:
+        note = f"В обзоре {prior['review']} этих слов не было. Основа — сегодняшний текст."
+    else:
+        note = f"В обзоре {prior['review']} эта речь короче. Основа — сегодняшний текст."
     if note not in statement.service_notes:
         statement.service_notes.append(note)
 
