@@ -151,3 +151,18 @@ def test_a_media_article_keeps_the_link_to_the_original():
     )
     links = cited_primary_links(html, "https://www.theguardian.com/world/story")
     assert links == ["https://x.com/kajakallas/status/2120871809247568162"]
+
+
+def test_overlapping_media_fragments_are_joined_without_new_words():
+    from news_agent.extraction.quotes import join_overlapping
+
+    opening = (
+        "Европа продолжит военную помощь Украине пока идёт война и пока это нужно Киеву зимой"
+    )
+    closing = (
+        "пока идёт война и пока это нужно Киеву зимой и весной поставки снарядов не остановятся"
+    )
+    joined = join_overlapping(opening, [closing])
+    assert "весной поставки снарядов не остановятся" in joined
+    assert "Европа продолжит" in joined
+    assert "зерно" not in join_overlapping(opening, ["совсем другие слова про зерно и порты без общего хвоста"])

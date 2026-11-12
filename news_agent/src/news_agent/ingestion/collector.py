@@ -132,7 +132,7 @@ def collect_live(
 
     def one_web(source: SourceRecord) -> None:
         try:
-            batch = _collect_web(source, client, robots, limiter, limit, since, until, book, user_agent)
+            batch = _collect_web(source, client, robots, limiter, _fetch_limit(source, limit), since, until, book, user_agent)
         except Exception as exc:
             batch = []
             _note_failure(book, source.name, exc)
@@ -173,6 +173,13 @@ def collect_live(
         for future in as_completed(pending):
             future.result()
     return bucket
+
+
+def _fetch_limit(source: SourceRecord, base: int) -> int:
+    """Wires publish more items than a person's own account. Priority-1 media is read further."""
+    if (source.source_type or "").strip() == "СМИ":
+        return max(base, 16 if source.priority <= 1 else 12)
+    return base
 
 
 def _decorate_posts(posts: list[dict], source: SourceRecord, limit: int) -> list[dict]:

@@ -52,8 +52,10 @@ def find_google_original(
     fragment = quote_fragment(draft.quote or draft.paraphrase or "")
     if len(fragment) < 40:
         return None
+    speech = (draft.quote or draft.paraphrase or "").strip()
     leads = list(urls) if urls is not None else _discover(draft, client, robots, limiter, user_agent)
     reprint = (draft.url or "").rstrip("/")
+    pages: list[dict] = []
     checked = 0
     for lead in leads:
         if not lead or lead.rstrip("/") == reprint or _is_video(lead):
@@ -66,14 +68,26 @@ def find_google_original(
         page = _open_page(client, robots, limiter, lead, user_agent)
         if page is None or _is_google_host(page["url"]):
             continue
-        if not quote_is_substring(fragment, page["text"]):
+        from news_agent.extraction.quotes import _overlapping_quotes
+
+        if not quote_is_substring(fragment, page["text"]) and not _overlapping_quotes(speech, page["text"]):
             continue
         source = None
         if catalog is not None:
             source = find_source(catalog, Draft(item_id="origin", source_name="", url=page["url"], text=""))
         name = source.name if source else (_title_from_html(page["html"]) or "Первоисточник")
-        return {"url": page["url"], "source_name": name[:180], "via": "google", "text": page["text"]}
-    return None
+        pages.append({"url": page["url"], "source_name": name[:180], "via": "google", "text": page["text"]})
+        if len(pages) >= 4:
+            break
+    if not pages:
+        return None
+    from news_agent.extraction.quotes import assemble_verbatim
+
+    joined = assemble_verbatim(speech, [item["text"] for item in pages])
+    best = max(pages, key=lambda item: len(item.get("text") or ""))
+    best["page"] = best["text"]
+    best["text"] = joined or best["text"]
+    return best
 
 
 def _discover(draft, client, robots, limiter, user_agent: str) -> list[str]:
@@ -81,34 +95,40 @@ def _discover(draft, client, robots, limiter, user_agent: str) -> list[str]:
     speaker = draft.person_name or draft.organ_name or ""
     if not speech:
         return []
-    query = f"\"{speech}\" {speaker}".strip()
+    words = [word for word in (draft.quote or draft.paraphrase or "").split() if word]
+    queries = [f"\"{speech}\" {speaker}".strip()]
+    if len(words) > 18:
+        queries.append(f"\"{' '.join(words[-12:])}\" {speaker}".strip())
     urls: list[str] = []
-    try:
-        hits = search_google_news(client, query)
-    except (OSError, ValueError, httpx.HTTPError):
-        hits = []
     reprint = (draft.url or "").rstrip("/")
-    for hit in hits:
-        url = str(hit.get("url") or "")
-        if not url or url.rstrip("/") == reprint or _is_video(url) or url in urls:
-            continue
-        urls.append(url)
+    for query in queries:
+        try:
+            hits = search_google_news(client, query)
+        except (OSError, ValueError, httpx.HTTPError):
+            hits = []
+        for hit in hits:
+            url = str(hit.get("url") or "")
+            if not url or url.rstrip("/") == reprint or _is_video(url) or url in urls:
+                continue
+            urls.append(url)
+            if len(urls) >= 6:
+                break
         if len(urls) >= 6:
             break
-    search = "https://www.google.com/search?" + urlencode({"q": query, "gbv": "1", "hl": "en", "num": "8"})
-    if not robots.allowed(search, fetcher=lambda target, http=client: _safe_text(http, target)):
-        return urls
-    limiter.wait(search)
-    try:
-        page = client.get(search, headers={"User-Agent": user_agent}, follow_redirects=True)
-    except (OSError, ValueError, httpx.HTTPError):
-        return urls
-    for url in extract_google_links(page.text or ""):
-        if url.rstrip("/") == reprint or url in urls:
+        search = "https://www.google.com/search?" + urlencode({"q": query, "gbv": "1", "hl": "en", "num": "8"})
+        if not robots.allowed(search, fetcher=lambda target, http=client: _safe_text(http, target)):
             continue
-        urls.append(url)
-        if len(urls) >= 8:
-            break
+        limiter.wait(search)
+        try:
+            page = client.get(search, headers={"User-Agent": user_agent}, follow_redirects=True)
+        except (OSError, ValueError, httpx.HTTPError):
+            continue
+        for url in extract_google_links(page.text or ""):
+            if url.rstrip("/") == reprint or url in urls:
+                continue
+            urls.append(url)
+            if len(urls) >= 8:
+                break
     return urls
 
 

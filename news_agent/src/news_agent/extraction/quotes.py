@@ -219,6 +219,85 @@ def extend_verbatim(fragment: str | None, page: str | None) -> str:
     return shorten_if_over_limit(best)
 
 
+def join_overlapping(base: str, pieces: list[str], overlap: int = 8) -> str:
+    """Grow a quote only where another verbatim piece overlaps it.
+
+    A gap is not filled. A word that is not already in one of the pieces is not added.
+    """
+    current = norm_ws(base)
+    if not current:
+        return ""
+    pool: list[str] = []
+    seen = {current}
+    for piece in pieces:
+        flat = norm_ws(piece)
+        if flat and flat not in seen:
+            seen.add(flat)
+            pool.append(flat)
+    for _ in range(12):
+        grown = current
+        for piece in pool:
+            nxt = _attach_overlap(grown, piece, overlap)
+            if nxt and len(nxt) > len(grown) and grown in nxt:
+                grown = nxt
+        if grown == current:
+            break
+        current = grown
+    return current if norm_ws(base) in current else norm_ws(base)
+
+
+def _attach_overlap(current: str, piece: str, overlap: int) -> str:
+    if current in piece:
+        return piece
+    if piece in current:
+        return current
+    left = [word for word in current.split(" ") if word]
+    right = [word for word in piece.split(" ") if word]
+    tail = _suffix_prefix(left, right, overlap)
+    if tail:
+        return norm_ws(current + " " + " ".join(right[tail:]))
+    head = _suffix_prefix(right, left, overlap)
+    if head:
+        return norm_ws(" ".join(right[:-head]) + " " + current)
+    return ""
+
+
+def _suffix_prefix(left: list[str], right: list[str], overlap: int) -> int:
+    limit = min(len(left), len(right))
+    for size in range(limit, overlap - 1, -1):
+        if left[-size:] == right[:size]:
+            return size
+    return 0
+
+
+def assemble_verbatim(fragment: str, pages: list[str]) -> str:
+    """The longest speech that can be built from pages without adding words."""
+    pieces = [fragment or ""]
+    for page in pages:
+        if not page:
+            continue
+        longer = extend_verbatim(fragment, page)
+        if longer:
+            pieces.append(longer)
+        pieces.extend(_overlapping_quotes(fragment, page))
+    return join_overlapping(fragment, pieces)
+
+
+def _overlapping_quotes(fragment: str, page: str) -> list[str]:
+    needle = [word for word in norm_ws(fragment).split(" ") if word]
+    if len(needle) < 8:
+        return []
+    found: list[str] = []
+    for start, end in outer_quote_spans(page):
+        inner = norm_ws(page[start:end])
+        words = [word for word in inner.split(" ") if word]
+        if _suffix_prefix(needle, words, 8) or _suffix_prefix(words, needle, 8) or any(
+            " ".join(needle[index : index + 8]) in inner for index in range(0, len(needle) - 7, 4)
+        ):
+            found.append(inner)
+    return found
+
+
 def _stops_speech(sentence: str) -> bool:
     head = sentence.strip()
     if len(head) < 40 and head.endswith(":"):

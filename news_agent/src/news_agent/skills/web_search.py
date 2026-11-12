@@ -148,6 +148,12 @@ def seek_originals(
                 _use_channel_post(draft, found)
             else:
                 _take_full_speech(draft, str(found.get("text") or ""))
+                if found.get("page"):
+                    place, occasion = _event_cues(str(found["page"]))
+                    if place and not (draft.event_place or "").strip():
+                        draft.event_place = place
+                    if occasion and not (draft.event_occasion or "").strip():
+                        draft.event_occasion = occasion
             if found.get("transcript"):
                 draft.transcript_mark = True
                 draft.hierarchy_hint = draft.hierarchy_hint or "video"
@@ -229,6 +235,8 @@ def _search_one(draft, catalog, *, client, robots, limiter, user_agent, api_key,
                 leads = []
     leads = _article_leads(draft, catalog) + list(leads)
     fragment = quote_fragment(draft.quote or draft.paraphrase or "")
+    speech = (draft.quote or draft.paraphrase or "").strip()
+    pages: list[dict] = []
     checked = 0
     for lead in leads:
         if checked >= _PAGE_CAP:
@@ -242,22 +250,37 @@ def _search_one(draft, catalog, *, client, robots, limiter, user_agent, api_key,
         if video_id:
             loaded = read_youtube(client, robots, limiter, video_id, user_agent)
             if loaded and quote_is_substring(fragment, loaded["text"]):
-                return {
-                    "url": f"https://www.youtube.com/watch?v={video_id}",
-                    "source_name": (loaded["author"] or loaded["title"] or "YouTube")[:180],
-                    "transcript": loaded["transcript"],
-                    "text": loaded["text"],
-                }
+                pages.append(
+                    {
+                        "url": f"https://www.youtube.com/watch?v={video_id}",
+                        "source_name": (loaded["author"] or loaded["title"] or "YouTube")[:180],
+                        "transcript": loaded["transcript"],
+                        "text": loaded["text"],
+                    }
+                )
             continue
         page = _open_page(client, robots, limiter, lead, user_agent)
         if page is None:
             continue
         if not quote_is_substring(fragment, page["text"]):
-            continue
+            from news_agent.extraction.quotes import _overlapping_quotes
+
+            if not _overlapping_quotes(speech, page["text"]):
+                continue
         source = find_source(catalog, Draft(item_id="origin", source_name="", url=page["url"], text=""))
         name = source.name if source else (_title_from_html(page["html"]) or "Первоисточник")
-        return {"url": page["url"], "source_name": name[:180], "text": page["text"]}
-    return None
+        pages.append({"url": page["url"], "source_name": name[:180], "text": page["text"]})
+        if len(pages) >= 4:
+            break
+    if not pages:
+        return None
+    from news_agent.extraction.quotes import assemble_verbatim
+
+    joined = assemble_verbatim(speech, [item["text"] for item in pages])
+    best = max(pages, key=lambda item: len(item.get("text") or ""))
+    best["page"] = best["text"]
+    best["text"] = joined or best["text"]
+    return best
 
 
 def _open_page(client, robots, limiter, url: str, user_agent: str) -> dict | None:

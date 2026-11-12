@@ -93,6 +93,18 @@ def _one_cluster(cluster: list, catalog) -> list:
         for item in nested:
             if not item.event_key:
                 item.event_key = anchor
+        from news_agent.extraction.quotes import join_overlapping
+
+        joined = join_overlapping(base.quote or "", [item.quote or "" for item in nested])
+        if joined and norm_ws(base.quote or "") in joined and len(joined) >= len(norm_ws(base.quote or "")) + 20:
+            base.quote = joined
+            base.quote_valid = True
+            base.stitched = True
+            if not quote_is_substring(joined, base.text or ""):
+                base.text = ((base.text or "").rstrip() + "\n\n" + joined).strip()
+            note = "СКЛЕЙКА: фрагменты одной речи из нескольких публикаций, дословно"
+            if note not in (base.ref_note or ""):
+                base.ref_note = (base.ref_note + "; " if base.ref_note else "") + note
     _remember(base, nested)
     for other in nested:
         if other is not base and not other.source_map:
