@@ -404,9 +404,8 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
     on_subject = mentions_subject(speech_basis) if speech_basis else False
     if speech_basis and not speech_topics and not on_subject and not (draft.outside_topic and draft.significant):
         return None, "высказывание не о теме мониторинга"
-    if speech_topics and not on_subject:
-        supported = [topic for topic in sanitize_topics(draft.topics) if topic in set(speech_topics)]
-        draft.topics = supported or speech_topics
+    if speech_topics:
+        draft.topics = speech_topics
 
     basis = speech_basis or " ".join(filter(None, [draft.quote, draft.paraphrase]))
     if routine_feed(draft, source) and not draft.topics:

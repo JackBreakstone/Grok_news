@@ -6,7 +6,7 @@ TOPIC_FRAME = "T-3.1"
 
 TOPICS: list[dict[str, object]] = [
     {"id": "T-3.2", "title": "Ход боевых действий", "keywords": ["фронт", "наступлен", "оборон", "вклинен", "повномасштаб", "вторгнен", "invasion", "frontline", "offensive", "battlefield", "frontlinie", "ligne de front"]},
-    {"id": "T-3.3", "title": "Удары по территории Украины и России", "keywords": ["удар", "энергет", "дрон", "бпла", "ракет", "missile", "обстріл", "обстрел", "авіабомб", "авиабомб", "infrastructure", "strike", "енергет", "luftangriff", "frappe"]},
+    {"id": "T-3.3", "title": "Удары по территории Украины и России", "keywords": ["удар", "энергет", "дрон", "бпла", "ракет", "missile", "обстріл", "обстрел", "авіабомб", "авиабомб", "energy infrastructure", "critical infrastructure", "civilian infrastructure", "інфраструктур", "инфраструктур", "strike", "енергет", "luftangriff", "frappe"]},
     {"id": "T-3.4", "title": "Военная помощь Украине", "keywords": ["военн помощ", "військов допомог", "military aid", "пво", "ппо", "air defence", "air defense", "arms", "weapons", "рамштайн", "поставк", "luftverteidigung", "luftabwehr", "défense aérienne"]},
     {"id": "T-3.5", "title": "Механизмы финансирования военной помощи", "keywords": ["purl", "датск", "снарядн", "czech ammunition"]},
     {"id": "T-3.6", "title": "Подготовка военнослужащих ВСУ", "keywords": ["eumam", "обучен", "training mission", "підготовк"]},
@@ -62,11 +62,12 @@ def mentions_subject(text: str) -> bool:
 
 
 _SUBJECT = re.compile(
-    r"ukrain|україн|украин|росі|росс|russia|russian|кремл|москв|путін|путин|putin|"
-    r"зелен|zelens|всу|зсу|нато|\bnato\b|донбас|donbas|крим|crimea|"
+    r"ukrain|україн|украин|росі|росс|russia|russian|кремл|москв|"
+    r"(?<![a-zа-яіїєґ])путін|(?<![a-zа-яіїєґ])путин|(?<![a-z])putin(?![a-z])|"
+    r"зелен|(?<![a-z])zelens|всу|зсу|нато|\bnato\b|донбас|donbas|крим|crimea|"
     r"санкц|sanction|перемир|ceasefire|обстріл|обстрел|"
-    r"\bудар|strike|missile|ракет|бпла|\buav\b|шахед|shahed|"
-    r"повномасштаб|вторгнен|invasion|залізн|railway|"
+    r"\bудар|(?<![a-z])strike|missile|ракет|бпла|\buav\b|шахед|shahed|"
+    r"повномасштаб|вторгнен|(?<![a-z])invasion|залізн|railway|"
     r"мобіліз|мобилизац|молдов|moldova|придніст|transnistr|\bрф\b",
     re.IGNORECASE,
 )

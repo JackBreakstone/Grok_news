@@ -466,6 +466,43 @@ def test_a_quote_with_no_ukraine_and_no_topic_is_dropped():
     assert reason == "высказывание не о теме мониторинга"
 
 
+def test_research_infrastructure_is_not_strikes_on_ukraine():
+    from news_agent.models import Draft
+    from news_agent.rules.engine import evaluate
+    from news_agent.rules.topics import classify_topics, mentions_subject
+
+    speech = (
+        "The EU is supporting 48 ambitious research projects exploring a wide range of topics, "
+        "from sustainable infrastructure to quantum computing. "
+        "Researchers from the EU and associated countries will work together to address major scientific challenges."
+    )
+    assert "T-3.3" not in classify_topics(speech)
+    assert mentions_subject(speech) is False
+    assert "T-3.3" in classify_topics("Russia launched missiles at energy infrastructure in Ukraine.")
+    draft = Draft(
+        item_id="ec-research",
+        source_name="Европейская комиссия — Press corner",
+        source_url="https://ec.europa.eu/commission/presscorner/home/en",
+        url="https://x.com/EU_Commission/status/2120927339475308558",
+        title="48 research projects",
+        text=speech,
+        quote=speech,
+        quote_valid=True,
+        language="en",
+        organ_name="Европейская комиссия",
+        material_hint="B",
+        published_at=datetime(2026, 11, 12, 20, 10, tzinfo=UTC3),
+    )
+    statement, reason = evaluate(
+        draft,
+        load_catalog(),
+        datetime(2026, 11, 12, 19, 15, tzinfo=UTC3),
+        datetime(2026, 11, 12, 20, 23, tzinfo=UTC3),
+    )
+    assert statement is None
+    assert reason == "высказывание не о теме мониторинга"
+
+
 def test_highlight_names_the_organ_not_the_link():
     from news_agent.rendering.markdown import _highlight_body
 
