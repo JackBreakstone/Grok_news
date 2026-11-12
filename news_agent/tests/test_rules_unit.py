@@ -745,4 +745,22 @@ def test_govuk_release_about_ukrainian_drones_stays_and_a_recipe_does_not():
     assert statement is not None, reason
     assert statement.material_type == "B"
     assert statement.bucket == "main"
+    from news_agent.rules.repeats import same_wording
+
+    footer = (
+        " Published 12 November 2026. Accessibility cookies copyright ministry departments guidance "
+        "and further website links that every page on this site repeats at the bottom."
+    )
+    drones = (
+        "High-skilled jobs are coming to Britain as Ukrainian drone pioneers UFORCE expand their UK operations. "
+        "The company will build unmanned aircraft with technology developed on the frontline and hire local engineers. "
+        + footer
+    )
+    drugs = (
+        "European leaders agreed a separate statement on a coalition against illegal drugs and pledged police cooperation "
+        "across ports, with no mention of the firm named in the other release. "
+        + footer
+    )
+    assert not same_wording(drones, drugs)
+    assert same_wording(drones, drones)
 

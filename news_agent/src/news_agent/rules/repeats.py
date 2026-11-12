@@ -373,17 +373,33 @@ def copy_ratio(left: str, right: str) -> float:
 
 
 def same_wording(left: str, right: str) -> bool:
-    """True when two texts are one speech: a copy, or the same speech in another language."""
+    """True when two texts are one speech: a copy, or the same speech in another language.
+
+    A shared footer is not a speech. The loose check looks only at the opening
+    and needs several distinctive words, not one number from the site chrome.
+    """
     if copy_ratio(left, right) >= 0.75:
         a = content_stems(left)
         b = content_stems(right)
         short, long = (a, b) if len(a) <= len(b) else (b, a)
         if len(short) >= 12 and not (len(short) < 25 and len(long) > len(short) * 3):
             return True
-    shared = _marks(left) & _marks(right)
+    shared = _marks(_opening(left)) & _marks(_opening(right))
     numbers = {token for token in shared if token.isdigit() and not 1900 <= int(token) <= 2100}
-    words = {token for token in shared if not token.isdigit() and len(token) >= 8}
+    words = {token for token in shared if not token.isdigit() and len(token) >= 8} - _PAGE_MARKS
     return bool(numbers) and bool(words)
+
+
+def _opening(text: str) -> str:
+    return " ".join((text or "").split()[:80])
+
+
+_PAGE_MARKS = {
+    "published", "updated", "november", "december", "january", "february",
+    "march", "april", "june", "july", "august", "september", "october",
+    "government", "ministry", "department", "departments", "copyright",
+    "accessibility", "guidance", "cookies", "website",
+}
 
 
 def _cover(short: list[str], long: list[str]) -> float:
