@@ -7,7 +7,7 @@ from news_agent.extraction.quotes import norm_ws, shorten_if_over_limit, strip_w
 from news_agent.models import Catalog, Draft, PersonRecord, SourceRecord, SourceRef, Statement
 from news_agent.rules.channels import channel_profile, outlet_key, short_media_name
 from news_agent.rules.speech import quotes_compatible, validate_quote
-from news_agent.rules.topics import classify_topics, mentions_subject, split_main_and_tags, topic_title
+from news_agent.rules.topics import classify_topics, mentions_subject, sanitize_topics, split_main_and_tags, topic_title
 from news_agent.rules.who import (
     effective_rank,
     format_author,
@@ -395,7 +395,20 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
     if date_unknown:
         archived, archive_note = mark_archive(draft.published_at, since, until)
 
-    basis = " ".join(filter(None, [draft.quote, draft.paraphrase, draft.title, draft.text if routine_feed(draft, source) else ""]))
+    speech_basis = ""
+    if material in {"A", "B"}:
+        speech_basis = strip_wrapping_quotes(draft.quote or "")
+    elif material == "C":
+        speech_basis = strip_wrapping_quotes(paraphrase or draft.paraphrase or "")
+    speech_topics = classify_topics(speech_basis) if speech_basis else []
+    on_subject = mentions_subject(speech_basis) if speech_basis else False
+    if speech_basis and not speech_topics and not on_subject and not (draft.outside_topic and draft.significant):
+        return None, "высказывание не о теме мониторинга"
+    if speech_topics and not on_subject:
+        supported = [topic for topic in sanitize_topics(draft.topics) if topic in set(speech_topics)]
+        draft.topics = supported or speech_topics
+
+    basis = speech_basis or " ".join(filter(None, [draft.quote, draft.paraphrase]))
     if routine_feed(draft, source) and not draft.topics:
         draft.topics = ["T-3.3"]
     if not draft.topics and not draft.outside_topic and not draft.significant and not mentions_subject(basis):

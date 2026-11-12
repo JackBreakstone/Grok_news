@@ -89,18 +89,31 @@ def sanitize_topics(topics: list[str] | None) -> list[str]:
     return cleaned
 
 
+def _keyword_in(keyword: str, text: str) -> bool:
+    """Hyphen and space are the same boundary: «air-defence» is «air defence»."""
+    lowered = (text or "").lower()
+    spaced = re.sub(r"[-–—]", " ", lowered)
+    token = keyword.lower()
+    if token in spaced:
+        return True
+    if " " in token or "-" in token:
+        compact = re.sub(r"[-–—\s]", "", lowered)
+        return token.replace(" ", "").replace("-", "") in compact
+    return False
+
+
 def classify_topics(text: str, hinted: list[str] | None = None) -> list[str]:
     hinted_clean = sanitize_topics(hinted)
     if hinted_clean:
         return hinted_clean
-    haystack = (text or "").lower()
+    haystack = text or ""
     scored: list[tuple[int, int, str]] = []
     for topic in TOPICS:
         hits = 0
         longest = 0
         for keyword in topic["keywords"]:  # type: ignore[union-attr]
             token = str(keyword)
-            if token in haystack:
+            if _keyword_in(token, haystack):
                 hits += 1
                 longest = max(longest, len(token))
         if hits:

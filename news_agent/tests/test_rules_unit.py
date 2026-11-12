@@ -388,6 +388,43 @@ def test_nato_is_not_nosatyi_and_office_names_the_country():
     assert statement.material_type == "B"
     assert statement.author_label == "Европейская комиссия"
 
+
+def test_a_quote_with_no_ukraine_and_no_topic_is_dropped():
+    from news_agent.models import Draft
+    from news_agent.rules.engine import evaluate
+
+    draft = Draft(
+        item_id="frieden",
+        source_name="The Guardian — раздел «Мир» (RSS)",
+        source_url="https://www.theguardian.com/world",
+        url="https://www.theguardian.com/world/live/2026/nov/12/ukraine-ceasefire-talks-latest-news-updates",
+        title="Ukraine ceasefire talks and Starshield satellite limits",
+        text=(
+            "Ukraine ceasefire talks continue. Zelensky mentioned Starshield. "
+            "Luc Frieden said: I have the privilege of representing 30 millions citizens today,"
+        ),
+        quote="I have the privilege of representing 30 millions citizens today,",
+        quote_valid=True,
+        language="en",
+        person_name="Люк Фриден",
+        material_hint="A",
+        topics=["T-3.46"],
+        significant=True,
+        published_at=datetime(2026, 11, 12, 14, 4, tzinfo=UTC3),
+    )
+    statement, reason = evaluate(
+        draft,
+        load_catalog(),
+        datetime(2026, 11, 12, 13, 48, tzinfo=UTC3),
+        datetime(2026, 11, 12, 17, 0, tzinfo=UTC3),
+    )
+    assert statement is None
+    assert reason == "высказывание не о теме мониторинга"
+
+
+def test_highlight_names_the_organ_not_the_link():
+    from news_agent.rendering.markdown import _highlight_body
+
     line = _highlight_body(
         Statement(
             statement_key="n",
