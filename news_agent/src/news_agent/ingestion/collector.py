@@ -10,13 +10,19 @@ from urllib.parse import urljoin, urlparse
 import httpx
 
 from news_agent.ingestion.google_news import recover_open_copy
-from news_agent.ingestion.html_fetch import RateLimiter, html_to_text, looks_like_paywall, strip_html
+from news_agent.ingestion.html_fetch import (
+    RateLimiter,
+    fetch_presscorner_statement,
+    html_to_text,
+    looks_like_paywall,
+    strip_html,
+)
 from news_agent.ingestion.robots import RobotsCache
 from news_agent.ingestion.rss import parse_feed
 from news_agent.ingestion.social import fetch_x_posts, parse_public_telegram
 from news_agent.ingestion.x_live import posts_for_handles
 from news_agent.models import Catalog, SourceRecord
-from news_agent.timeutil import in_period, parse_dt
+from news_agent.timeutil import in_period, parse_dt, to_utc3
 
 
 def iter_registry_sources(catalog: Catalog):
@@ -91,7 +97,9 @@ def collect_live(
 ) -> list[dict]:
     robots = RobotsCache(user_agent, respect=respect_robots)
     limiter = RateLimiter(rps)
-    sources = list(iter_registry_sources(catalog))
+    from news_agent.skills.source_router import sources_in_route_order
+
+    sources = sources_in_route_order(catalog)
     cap = os.environ.get("NEWS_AGENT_SOURCE_CAP")
     if cap and cap.isdigit():
         sources = sources[: int(cap)]
@@ -178,6 +186,7 @@ def _decorate_posts(posts: list[dict], source: SourceRecord, limit: int) -> list
                 "title": post.get("title") or source.name,
                 "text": post.get("text") or "",
                 "published_at": post.get("published_at"),
+                "text_truncated": bool(post.get("text_truncated")),
             }
         )
     return items
@@ -235,20 +244,66 @@ def _collect_web(source, client, robots, limiter, limit, since, until, stats, us
     return _linked_articles(body, final_url, source, client, robots, limiter, limit, since, until, stats, user_agent)
 
 
-def _telegram(source, client, robots, limiter, limit, since, until, user_agent) -> list[dict]:
-    url = source.url
+_TELEGRAM_PAGES = 6
+_TELEGRAM_WINDOW_CAP = 40
+
+
+def _telegram_page_url(source) -> str:
+    url = (source.url or "").split("?")[0].rstrip("/")
     if "t.me/" in url and "/s/" not in url:
         url = "https://t.me/s/" + url.rstrip("/").split("/")[-1]
-    if not _registry_feed_allowed(robots, url, client):
+    return url
+
+
+def _telegram_post_id(item: dict) -> int | None:
+    tail = str(item.get("url") or "").rstrip("/").split("/")[-1]
+    return int(tail) if tail.isdigit() else None
+
+
+def _telegram(source, client, robots, limiter, limit, since, until, user_agent) -> list[dict]:
+    url = _telegram_page_url(source)
+    if not url or not _registry_feed_allowed(robots, url, client):
         return []
-    limiter.wait(url)
-    response = client.get(url, headers={"User-Agent": user_agent}, follow_redirects=True)
-    items = []
-    for item in parse_public_telegram(response.text, source.name, source.url, url):
-        if _in_window(parse_dt(item.get("published_at")), since, until):
-            items.append(item)
-        if len(items) >= limit:
+    items: list[dict] = []
+    seen: set[str] = set()
+    before: int | None = None
+    # One screen is not the period. With a window, walk older pages until the
+    # clock falls before `since`, and do not stop at the first `limit` hits:
+    # that dropped an in-window post sitting behind a full first screen.
+    page_budget = 1 if since is None else _TELEGRAM_PAGES
+    ceiling = limit if since is None else max(limit, _TELEGRAM_WINDOW_CAP)
+    for _ in range(page_budget):
+        page = url if before is None else f"{url}?before={before}"
+        limiter.wait(page)
+        response = client.get(page, headers={"User-Agent": user_agent}, follow_redirects=True)
+        parsed = parse_public_telegram(response.text, source.name, source.url, page)
+        fresh = []
+        for item in parsed:
+            key = str(item.get("url") or item.get("item_id") or "")
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            fresh.append(item)
+        if not fresh:
             break
+        oldest_id: int | None = None
+        oldest_at = None
+        for item in fresh:
+            published = parse_dt(item.get("published_at"))
+            if _in_window(published, since, until):
+                items.append(item)
+            post_id = _telegram_post_id(item)
+            if post_id is not None and (oldest_id is None or post_id < oldest_id):
+                oldest_id = post_id
+            if published is not None and (oldest_at is None or published < oldest_at):
+                oldest_at = published
+        if len(items) >= ceiling or oldest_id is None:
+            break
+        if since is None or oldest_at is None or to_utc3(oldest_at) < to_utc3(since):
+            break
+        before = oldest_id
+    if ceiling and len(items) > ceiling:
+        items = items[:ceiling]
     return items
 
 
@@ -286,6 +341,9 @@ def _fetch_article(item, client, robots, limiter, stats, user_agent) -> dict | N
         recovered = recover_open_copy(client, robots, limiter, item, stats)
         return recovered
     text = html_to_text(response.text)
+    official = fetch_presscorner_statement(str(response.url), client, str(item.get("text") or ""))
+    if official and len(official) > len(text):
+        text = official
     if len(text) > len(item.get("text") or ""):
         item = dict(item)
         item["text"] = text

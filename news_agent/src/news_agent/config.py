@@ -26,6 +26,7 @@ class AppConfig(BaseModel):
     x_bearer_token: str = ""
     log_level: str = "INFO"
     include_out_of_period: bool = True
+    cluster_threshold: float = 0.72
 
 
 def load_config(path: str | None) -> AppConfig:

@@ -3,11 +3,11 @@ from __future__ import annotations
 import html
 import re
 
-from news_agent.extraction.quotes import quote_is_substring
+from news_agent.extraction.quotes import drop_site_menu, is_cut_off, is_news_listing, norm_ws, quote_is_substring
 from news_agent.models import Catalog, Draft, PersonRecord
-from news_agent.rules.engine import find_source
+from news_agent.rules.engine import find_source, routine_feed
 from news_agent.rules.topics import mentions_subject
-from news_agent.rules.who import match_person, norm_name
+from news_agent.rules.who import match_person, name_parts, norm_name
 
 _CYR = {
     "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e", "ж": "zh",
@@ -84,22 +84,42 @@ def _translit(text: str) -> str:
 
 def _aliases(person: PersonRecord) -> list[str]:
     full = norm_name(person.full_name)
-    parts = full.split()
-    aliases = [full]
-    if parts and len(parts[-1]) >= 8:
-        aliases.append(parts[-1])
-    if full in _EXTRA and parts:
-        aliases.append(parts[-1])
+    parts = name_parts(person.full_name)
+    aliases = [full, re.sub(r"\s+", " ", (person.full_name or "").lower().replace("ё", "е")).strip()]
+    if len(parts) >= 2:
+        surname = norm_name(parts[-1]).split()[-1]
+        if len(surname) >= 8:
+            aliases.append(surname)
+        elif full in _EXTRA and surname:
+            aliases.append(surname)
+        translit_surname = _translit(surname) if surname else ""
+        if len(translit_surname) >= 7:
+            aliases.append(translit_surname)
     aliases.append(_translit(full))
-    if parts and len(_translit(parts[-1])) >= 7:
-        aliases.append(_translit(parts[-1]))
     aliases.extend(_EXTRA.get(full, ()))
     cleaned = []
     for alias in aliases:
-        token = norm_name(alias) if re.search(r"[а-яіїєґ]", alias or "") else re.sub(r"\s+", " ", (alias or "").lower()).strip()
+        raw_alias = alias or ""
+        if re.search(r"[а-яіїєґ]", raw_alias) and "-" not in raw_alias:
+            token = norm_name(raw_alias)
+        else:
+            token = re.sub(r"\s+", " ", raw_alias.lower().replace("ё", "е")).strip()
         if len(token) >= 5 and token not in cleaned:
             cleaned.append(token)
     return cleaned
+
+
+def _excluded_state_speaker(text: str) -> str:
+    """A Russian or Belarusian office is the speaker. Such an author is never kept.
+
+    The office has to sit in the text itself. A mention of Russia as the subject does not count.
+    """
+    sample = (text or "")[:1500].lower().replace("ё", "е")
+    if re.search(r"мид\s+беларус", sample):
+        return "Беларусь"
+    if re.search(r"мид\s+(рф|росси)", sample):
+        return "Россия"
+    return ""
 
 
 def find_person_in_text(text: str, persons: list[PersonRecord]) -> PersonRecord | None:
@@ -132,21 +152,30 @@ _PAGE_CHROME = ("skip to", "sla over", "menu", "меню", "cookie", "anmelden",
 
 def _bad_quote(quote: str) -> bool:
     lowered = quote.lower()
-    return any(token in lowered for token in _BAD_QUOTE)
+    return is_news_listing(quote) or any(token in lowered for token in _BAD_QUOTE)
 
 
 def _looks_like_page(text: str) -> bool:
     lowered = text.lower()
+    if "skip to main content" in lowered or "skip to content" in lowered:
+        return True
     return sum(token in lowered for token in _PAGE_CHROME) >= 2
 
 
 def _scan_quote(text: str, start: int) -> tuple[str, int] | None:
-    closer = _OPEN.get(text[start])
+    opener = text[start]
+    closer = _OPEN.get(opener)
     if not closer:
         return None
     index = start + 1
+    depth = 1
     while index < len(text):
-        if text[index] != closer:
+        char = text[index]
+        if opener != '"' and char == opener:
+            depth += 1
+            index += 1
+            continue
+        if char != closer:
             index += 1
             continue
         if closer == '"':
@@ -158,6 +187,10 @@ def _scan_quote(text: str, start: int) -> tuple[str, int] | None:
             ):
                 index = index + 1 + inner.end()
                 continue
+        if opener != '"' and depth > 1:
+            depth -= 1
+            index += 1
+            continue
         return text[start + 1 : index].strip(), index + 1
     return None
 
@@ -196,7 +229,7 @@ def _attributed_quote(text: str, persons: list[PersonRecord], title: str) -> tup
         quote, end = scanned
         opener = index
         index = end
-        if len(quote) < 40 or len(quote) > 900 or _bad_quote(quote) or quote[:1] in ",.;:":
+        if len(quote) < 40 or len(quote) > 20000 or _bad_quote(quote) or quote[:1] in ",.;:":
             continue
         if quote[:1].isalpha() and quote[:1].islower():
             continue
@@ -232,14 +265,97 @@ def _own_social(draft: Draft, catalog: Catalog) -> bool:
     return "аккаунт" in kind or "канал" in kind
 
 
+def purge_mixed_speech(draft: Draft) -> None:
+    """A page rail that lists other stories is not a quote and not a headline.
+
+    The name standing next to that rail is not the author of the article.
+    """
+    from news_agent.extraction.quotes import drop_news_rail
+
+    article = drop_news_rail(draft.text or "")
+    quote = (draft.quote or "").strip()
+    rail_only = bool(quote) and quote_is_substring(quote, draft.text or "") and not quote_is_substring(quote, article)
+    if article != (draft.text or ""):
+        draft.text = article
+    if is_news_listing(quote) or rail_only:
+        name = draft.person_name or ""
+        draft.quote = None
+        draft.quote_valid = False
+        draft.translation = None
+        draft.quote_rejected_reason = "в цитату попали несколько разных сообщений, это не одна речь"
+        if name and name.lower() not in (draft.text or "").lower():
+            draft.person_name = None
+            draft.material_hint = None
+    if is_news_listing(draft.description or "") or is_news_listing(draft.headline or ""):
+        draft.description = ""
+        draft.headline = ""
+
+
+_FOOTER_LINE = ("підписат", "подписат", "subscribe", "facebook.com", "instagram.com")
+
+
+def _strip_trailing_footer(text: str) -> str:
+    lines = text.splitlines()
+    while lines and not lines[-1].strip():
+        lines.pop()
+    while lines:
+        low = lines[-1].lower()
+        if any(token in low for token in _FOOTER_LINE) and len(lines[-1].strip()) < 180:
+            lines.pop()
+            while lines and not lines[-1].strip():
+                lines.pop()
+            continue
+        break
+    return "\n".join(lines).strip()
+
+
+def _complete_own_post(draft: Draft, catalog: Catalog) -> None:
+    """A post on the speaker's own channel is the whole statement, not the first inner quote."""
+    if not _own_social(draft, catalog):
+        return
+    source = find_source(catalog, draft)
+    if routine_feed(draft, source):
+        return
+    owner = match_person(draft.source_name, catalog.persons)
+    if owner is None:
+        return
+    if draft.person_name:
+        assigned = match_person(draft.person_name, catalog.persons)
+        if assigned is None or assigned.full_name != owner.full_name:
+            return
+    body = _strip_trailing_footer(draft.text or "")
+    if body.lower().startswith("rt @") or not (20 <= len(body) <= 20000) or _looks_like_page(body):
+        return
+    if not quote_is_substring(body, draft.text or ""):
+        return
+    current = (draft.quote or "").strip()
+    if current and not quote_is_substring(current, body):
+        return
+    if current and norm_ws(current) != norm_ws(body):
+        draft.translation = None
+    draft.person_name = owner.full_name
+    draft.quote = body
+    draft.quote_valid = True
+    draft.material_hint = "A"
+
+
 def bind_author(draft: Draft, catalog: Catalog) -> None:
     """Own channel: the post is the statement. A news page: only a quote tied to one speaker.
 
-    An author already named by the extractor is left untouched. Live pages do not name one.
+    An author already named by the extractor is left untouched, except on that person's own
+    channel, where a short inner quote is replaced by the full post.
     """
+    draft.text = html.unescape(draft.text or "")
+    _complete_own_post(draft, catalog)
     if draft.person_name:
         return
-    draft.text = html.unescape(draft.text or "")
+    excluded = _excluded_state_speaker(draft.text)
+    if excluded:
+        draft.country = excluded
+        draft.person_name = None
+        draft.quote = None
+        draft.quote_valid = False
+        return
     text = draft.text
     draft.quote = None
     draft.quote_valid = False
@@ -247,7 +363,7 @@ def bind_author(draft: Draft, catalog: Catalog) -> None:
     if owner is not None and _own_social(draft, catalog):
         draft.person_name = owner.full_name
         body = text.strip()
-        if body.lower().startswith("rt @") or not (20 <= len(body) <= 4000) or _looks_like_page(body):
+        if body.lower().startswith("rt @") or not (20 <= len(body) <= 20000) or _looks_like_page(body):
             return
         if quote_is_substring(body, text):
             draft.quote = body
@@ -266,12 +382,12 @@ def bind_author(draft: Draft, catalog: Catalog) -> None:
 
     if owner is None and _own_social(draft, catalog):
         source = find_source(catalog, draft)
-        if _bind_organ(draft, source, limit=1500):
+        if _bind_organ(draft, source, limit=24000):
             return
 
     source = find_source(catalog, draft)
     if source is not None and _official_site(source) and not _is_media_source(source):
-        _bind_organ(draft, source, limit=1800)
+        _bind_organ(draft, source, limit=24000)
 
 
 def quote_talks_about(quote: str, person_name: str) -> bool:
@@ -507,8 +623,24 @@ def _bind_organ(draft: Draft, source, limit: int) -> bool:
     """An institutional channel or official site speaks for the organ, not for a bystander."""
     if source is None:
         return False
-    body = (draft.text or "").strip()
-    if not (40 <= len(body) <= 6000) or _looks_like_page(body) or not mentions_subject(body):
+    raw = drop_site_menu((draft.text or "").strip())
+    if raw != (draft.text or "").strip():
+        draft.text = raw
+    feed = routine_feed(draft, source)
+    if feed:
+        kept = [
+            line.strip()
+            for line in raw.splitlines()
+            if any(ch.isalpha() for ch in line)
+            and not any(token in line.lower() for token in ("підписат", "подписат", "subscribe", "офіційний telegram", "официальный telegram"))
+        ]
+        body = kept[0] if kept else raw
+    else:
+        body = raw
+    floor = 8 if feed else 40
+    if len(body) < floor or _looks_like_page(body) or is_cut_off(body):
+        return False
+    if not feed and not mentions_subject(body):
         return False
     speech = body if len(body) <= limit else _cut_speech(body, limit)
     if not speech or not quote_is_substring(speech, draft.text or ""):

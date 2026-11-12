@@ -175,6 +175,7 @@ class Statement(BaseModel):
     media_name: str = ""
     context_reason: str = ""
     context_quote: str | None = None
+    context_required: bool = False
     refs: list[SourceRef] = Field(default_factory=list)
     full_text_unavailable: bool = False
     not_in_directory: bool = False

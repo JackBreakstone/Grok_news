@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import httpx
 
@@ -64,47 +64,106 @@ def search_status_ids(api_key: str, handles: list[str], since, until, timeout: f
     return extract_status_ids(response.json())
 
 
+def _fold_ws(text: str) -> str:
+    return " ".join((text or "").replace("’", "'").replace("‘", "'").replace("`", "'").split())
+
+
+def _closed(text: str) -> bool:
+    stripped = (text or "").rstrip()
+    return bool(stripped) and stripped[-1] in ".!?…»\"'”›"
+
+
+def _needs_long_text(data: dict, text: str) -> bool:
+    """X serves a long post twice: `text` stops near 280 characters, the rest is a note tweet."""
+    if data.get("note_tweet"):
+        return True
+    rng = data.get("display_text_range")
+    end = -1
+    if isinstance(rng, list) and len(rng) >= 2:
+        try:
+            end = int(rng[1])
+        except (TypeError, ValueError):
+            end = -1
+    if 0 < end <= 280 and len(text) >= max(0, end - 1) and not _closed(text):
+        return True
+    return len(text) >= 270 and not _closed(text)
+
+
+def _longer_text(short: str, long: str) -> bool:
+    brief, full = _fold_ws(short), _fold_ws(long)
+    if not brief or not full or len(full) <= len(brief):
+        return False
+    return full.startswith(brief) or brief[:80] in full
+
+
+def _fx_post(client, status_id: str) -> dict | None:
+    mirror = client.get(f"https://api.fxtwitter.com/status/{status_id}", follow_redirects=True)
+    if mirror.status_code != 200:
+        return None
+    tweet = (mirror.json() or {}).get("tweet") or {}
+    author = tweet.get("author") or {}
+    text = tweet.get("text") or ""
+    handle = author.get("screen_name") or ""
+    if not text or not handle:
+        return None
+    return _post(status_id, handle, text, tweet.get("created_at"))
+
+
 def hydrate_post(client, status_id: str) -> dict | None:
+    syndicated = None
+    truncated = False
     try:
-        syndicated = client.get(
+        response = client.get(
             "https://cdn.syndication.twimg.com/tweet-result",
             params={"id": status_id, "token": "0"},
             follow_redirects=True,
         )
-        if syndicated.status_code == 200 and syndicated.text:
-            data = syndicated.json()
+        if response.status_code == 200 and response.text:
+            data = response.json()
             text = data.get("text") or data.get("full_text") or ""
             user = data.get("user") or {}
             handle = user.get("screen_name") or ""
-            created = data.get("created_at")
             if text and handle:
-                return _post(status_id, handle, text, created)
+                truncated = _needs_long_text(data, text)
+                syndicated = _post(status_id, handle, text, data.get("created_at"), truncated=truncated)
+                if not truncated:
+                    return syndicated
     except (OSError, ValueError, TypeError):
+        syndicated = None
+    try:
+        longer = _fx_post(client, status_id)
+    except (OSError, ValueError, TypeError):
+        longer = None
+    if longer and syndicated and _longer_text(syndicated["text"], longer["text"]):
+        return longer
+    if longer and syndicated is None:
+        return longer
+    return syndicated
+
+
+def _stamp(created):
+    if not isinstance(created, str) or not created.strip():
+        return None
+    try:
+        return parse_dt(created)
+    except (ValueError, TypeError):
         pass
     try:
-        mirror = client.get(f"https://api.fxtwitter.com/status/{status_id}", follow_redirects=True)
-        if mirror.status_code != 200:
-            return None
-        tweet = (mirror.json() or {}).get("tweet") or {}
-        author = tweet.get("author") or {}
-        text = tweet.get("text") or ""
-        handle = author.get("screen_name") or ""
-        if not text or not handle:
-            return None
-        return _post(status_id, handle, text, tweet.get("created_at"))
-    except (OSError, ValueError, TypeError):
+        return datetime.strptime(created.strip(), "%a %b %d %H:%M:%S %z %Y")
+    except ValueError:
         return None
 
 
-def _post(status_id: str, handle: str, text: str, created) -> dict:
-    published = parse_dt(created) if isinstance(created, str) else None
+def _post(status_id: str, handle: str, text: str, created, truncated: bool = False) -> dict:
+    published = _stamp(created)
     return {
         "item_id": status_id,
         "handle": handle,
         "url": f"https://x.com/{handle}/status/{status_id}",
         "title": handle,
         "text": text,
-        "published_at": published.isoformat() if published else (created if isinstance(created, str) else None),
+        "published_at": published.isoformat() if published else None,
+        "text_truncated": truncated,
     }
 
 

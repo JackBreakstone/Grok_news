@@ -142,6 +142,60 @@ def test_stitch_keeps_distinct_events_apart():
     assert stitched.quote_valid
 
 
+def test_serial_posts_become_one_speech_and_a_different_caption_stays_apart():
+    from news_agent.models import Draft
+    from news_agent.rules.engine import evaluate
+    from news_agent.rules.speech import mark_serial_parts
+
+    when = datetime(2026, 11, 5, 21, 0, tzinfo=UTC3)
+
+    def post(item_id: str, index: int, total: int, caption: str, body: str):
+        text = f"{body}\n{caption} ({index}/{total})"
+        return Draft(
+            item_id=item_id,
+            source_name="Владимир Зеленский",
+            source_url="https://t.me/s/V_Zelenskiy_official",
+            url=f"https://t.me/V_Zelenskiy_official/{item_id}",
+            text=text,
+            quote=text,
+            quote_valid=True,
+            language="uk",
+            person_name="Владимир Зеленский",
+            material_hint="A",
+            published_at=when + timedelta(minutes=index),
+        )
+
+    opening = post("21677", 1, 3, "З інтерв’ю ZDF.", "Що означають результати виборів у США для перемовин.")
+    middle = post("21678", 2, 3, "З інтерв’ю ZDF.", "Коли Путін захопив Крим, миру не було.")
+    closing = post("21679", 3, 3, "З інтерв’ю ZDF.", "«Таурус» — це сенситивна тема для оборони.")
+    other = post("21683", 2, 3, "З інтерв’ю для телемарафону «Єдині новини».", "У Брюсселі є всі представники щодо гарантій.")
+    marked = mark_serial_parts([middle, other, closing, opening])
+    result = stitch_threads(marked)
+    zdf = [item for item in result if item.stitched and "ZDF" in (item.text or "")]
+    assert len(zdf) == 1
+    speech = zdf[0].quote or ""
+    assert "результати виборів" in speech
+    assert "Путін захопив Крим" in speech
+    assert "Таурус" in speech
+    assert speech.index("виборів") < speech.index("Крим") < speech.index("Таурус")
+    assert zdf[0].quote_valid
+    telethon = [item for item in result if "Брюсселі" in (item.text or "")]
+    assert len(telethon) == 1
+    assert not telethon[0].stitched
+    assert "1/3" in (telethon[0].ref_note or "")
+    assert "3/3" in (telethon[0].ref_note or "")
+    assert "не дописывается" in (telethon[0].ref_note or "")
+    statement, reason = evaluate(
+        zdf[0],
+        load_catalog(),
+        datetime(2026, 11, 5, 11, 0, tzinfo=UTC3),
+        datetime(2026, 11, 6, 12, 0, tzinfo=UTC3),
+    )
+    assert statement is not None, reason
+    assert "результати виборів" in (statement.quote_original or "")
+    assert statement.bucket == "main"
+
+
 def test_paywall_and_robots():
     assert looks_like_paywall(402, "hello")
     assert looks_like_paywall(200, "<div>Subscribe to continue reading</div>")
@@ -349,4 +403,207 @@ def test_nato_is_not_nosatyi_and_office_names_the_country():
     assert line.startswith("НАТО заявляет.")
     assert "дроны" in line
     assert "http" not in line
+
+
+def test_a_russian_deputy_minister_is_not_the_dutch_king():
+    from news_agent.extraction.people import bind_author, find_person_in_text
+    from news_agent.models import Draft
+    from news_agent.rules.engine import evaluate, uncertain_on_topic
+    from news_agent.rules.who import match_person
+
+    catalog = load_catalog()
+    text = (
+        "США хотят видеть на саммите G20 в Майами Путина, но Москва примет это решение накануне мероприятия, "
+        "заявил замглавы МИД РФ Александр Панкин.\n"
+        "«Американская сторона официально пригласила РФ и хотела бы видеть российского лидера. "
+        "Российская сторона намерена принять в саммите активное участие», — заявил Панкин."
+    )
+    found = find_person_in_text(text, catalog.persons)
+    assert found is None or found.full_name != "Виллем-Александр"
+    assert match_person("Александр Панкин", catalog.persons) is None
+    king = match_person("Виллем-Александр", catalog.persons)
+    assert king is not None and king.full_name == "Виллем-Александр"
+    named = find_person_in_text("Король Виллем-Александр заявил о встрече в Гааге.", catalog.persons)
+    assert named is not None and named.full_name == "Виллем-Александр"
+    stubb = find_person_in_text("Александр Стубб заявил, что поддержка Украины продолжится.", catalog.persons)
+    assert stubb is not None and stubb.full_name == "Александр Стубб"
+
+    draft = Draft(
+        item_id="pankin",
+        source_name="«Политика Страны» (Страна.ua)",
+        source_url="https://t.me/s/stranaua",
+        url="https://t.me/stranaua/254100",
+        title="«Политика Страны» (Страна.ua)",
+        text=text,
+        published_at=datetime(2026, 11, 7, 17, 58, tzinfo=UTC3),
+    )
+    bind_author(draft, catalog)
+    assert draft.person_name != "Виллем-Александр"
+    assert draft.country == "Россия"
+    since = datetime(2026, 11, 7, 16, 33, tzinfo=UTC3)
+    until = datetime(2026, 11, 7, 19, 45, tzinfo=UTC3)
+    statement, reason = evaluate(draft, catalog, since, until)
+    assert statement is None
+    assert "исключ" in reason
+    assert uncertain_on_topic(draft, catalog) is None
+
+
+def test_staff_sitrep_and_air_force_never_enter_the_main_file():
+    from news_agent.models import Draft
+    from news_agent.rules.engine import evaluate, uncertain_on_topic
+
+    catalog = load_catalog()
+    since = datetime(2026, 11, 4, 15, 0, tzinfo=UTC3)
+    until = datetime(2026, 11, 5, 3, 0, tzinfo=UTC3)
+    sitrep = (
+        "Оперативна інформація станом на 22:00 04.11.2026 щодо російського вторгнення. "
+        "Загалом від початку цієї доби відбулося 179 бойових зіткнень."
+    )
+    staff, reason = evaluate(
+        Draft(
+            item_id="staff",
+            source_name="Генеральный штаб ВСУ",
+            source_url="https://t.me/s/GeneralStaffZSU",
+            url="https://t.me/GeneralStaffZSU/42813",
+            title="Сводка",
+            text=sitrep,
+            quote=sitrep,
+            quote_valid=True,
+            language="uk",
+            published_at=datetime(2026, 11, 4, 23, 0, tzinfo=UTC3),
+            material_hint="B",
+            organ_name="Генеральный штаб ВСУ",
+            topics=["T-3.3"],
+        ),
+        catalog,
+        since,
+        until,
+    )
+    assert staff is None
+    assert "не учитывается" in reason
+
+    air_text = "Черкащина: реактивний БпЛА повз Жашків у напрямку Київщини."
+    air, reason = evaluate(
+        Draft(
+            item_id="air",
+            source_name="Воздушные силы ВСУ",
+            source_url="https://t.me/s/kpszsu",
+            url="https://t.me/kpszsu/93178",
+            title="Повітряна обстановка",
+            text=air_text,
+            quote=air_text,
+            quote_valid=True,
+            language="uk",
+            published_at=datetime(2026, 11, 5, 2, 42, tzinfo=UTC3),
+            material_hint="B",
+            organ_name="Воздушные силы ВСУ",
+            topics=["T-3.3"],
+        ),
+        catalog,
+        since,
+        until,
+    )
+    assert air is None
+    assert "не учитывается" in reason
+    from news_agent.models import Draft as _Draft
+    assert uncertain_on_topic(
+        _Draft(
+            item_id="air",
+            source_name="Воздушные силы ВСУ",
+            source_url="https://t.me/s/kpszsu",
+            url="https://t.me/kpszsu/93178",
+            title="Повітряна обстановка",
+            text=air_text,
+            quote=air_text,
+            quote_valid=True,
+            topics=["T-3.3"],
+            description="Реактивный БПЛА курсом на Киев.",
+        ),
+        catalog,
+    ) is None
+
+    speech = "На фронті тримаємо оборону на ключових напрямках і не даємо противнику розширити вклинення."
+    named, reason = evaluate(
+        Draft(
+            item_id="syrskyi",
+            source_name="Генеральный штаб ВСУ",
+            source_url="https://t.me/s/GeneralStaffZSU",
+            url="https://t.me/GeneralStaffZSU/5001",
+            title="Syrskyi",
+            text=speech,
+            quote=speech,
+            quote_valid=True,
+            language="uk",
+            translation="На фронте держим оборону на ключевых направлениях и не даём противнику расширить вклинение.",
+            person_name="Александр Сырский",
+            published_at=datetime(2026, 11, 4, 16, 41, tzinfo=UTC3),
+            statement_at=datetime(2026, 11, 4, 16, 40, tzinfo=UTC3),
+            material_hint="A",
+            topics=["T-3.2"],
+        ),
+        catalog,
+        since,
+        until,
+    )
+    assert named is not None, reason
+    assert named.bucket == "main"
+
+
+def test_a_news_rail_is_not_a_quote_and_not_a_speaker():
+    from news_agent.extraction.people import purge_mixed_speech
+    from news_agent.extraction.quotes import drop_news_rail, is_news_listing
+    from news_agent.models import Draft
+    from news_agent.rules.engine import evaluate
+    from news_agent.rules.speech import validate_quote
+
+    article = (
+        "Канада заборонятиме в'їзд російським спортсменам.\n"
+        "05:22, 05.11.2026\n"
+        "Канада в індивідуальному порядку заборонятиме в'їзд, йдеться в заяві Аніти Ананд.\n"
+        '"Міністр у справах імміграції заборонятиме вʼїзд спортсменам під національними символами", – йдеться в заяві.\n'
+    )
+    rail = (
+        "04.11.2026 · 14:15\nЧитати\n→\n"
+        "У Києві повністю відновили водопостачання – мер\n"
+        "Мер Києва Віталій Кличко повідомив про поновлення водопостачання.\n"
+        '"У столиці повністю відновили водопостачання. Тиск у водопровідних мережах відновлено."\n'
+        "04.11.2026 · 13:46\nЧитати\n→\n"
+        "Зеленський після селектору заслухав доповідь.\n"
+    )
+    page = article + rail
+    assert "Кличко" not in drop_news_rail(page)
+    mixed = (
+        "У столиці повністю відновили водопостачання. "
+        "04.11.2026 · 14:15 Читати → Зеленський після селектору. "
+        "04.11.2026 · 13:46 Читати"
+    )
+    assert is_news_listing(mixed)
+    assert validate_quote(mixed, page)[0] is False
+    draft = Draft(
+        item_id="interfax",
+        source_name="Интерфакс-Украина — новости",
+        source_url="https://interfax.com.ua/",
+        url="https://interfax.com.ua/news/general/1231373.html",
+        title="Канада заборонятиме в'їзд",
+        text=page,
+        quote=mixed,
+        quote_valid=True,
+        language="uk",
+        person_name="Віталій Кличко",
+        headline="В столице полностью восстановили водоснабжение",
+        description=mixed,
+        published_at=datetime(2026, 11, 5, 6, 22, tzinfo=UTC3),
+        topics=["T-3.45"],
+    )
+    purge_mixed_speech(draft)
+    assert draft.person_name is None
+    assert not draft.quote
+    statement, reason = evaluate(
+        draft,
+        load_catalog(),
+        datetime(2026, 11, 5, 5, 54, tzinfo=UTC3),
+        datetime(2026, 11, 5, 7, 54, tzinfo=UTC3),
+    )
+    assert statement is None or statement.bucket != "main" or "Кличко" not in (statement.author_label or "")
+    assert reason != "ok" or (statement is not None and "водопостав" not in (statement.quote_original or "").lower())
 

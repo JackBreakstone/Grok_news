@@ -86,6 +86,82 @@ def test_telegram_keeps_the_message_clock():
     assert "санкциях" in items[0]["text"]
 
 
+def test_telegram_video_duration_is_not_the_post_time():
+    html = """
+    <div class="tgme_widget_message" data-post="V_Zelenskiy_official/21704">
+      <time class="message_video_duration js-message_video_duration">1:10</time>
+      <div class="tgme_widget_message_text">До тристоронніх перемовин Росія готується.</div>
+      <a class="tgme_widget_message_date" href="https://t.me/V_Zelenskiy_official/21704"><time class="time" datetime="2026-11-07T08:28:30+00:00">08:28</time></a>
+    </div>
+    """
+    items = parse_public_telegram(html, "Владимир Зеленский", "https://t.me/s/V_Zelenskiy_official", "https://t.me/s/V_Zelenskiy_official")
+    assert len(items) == 1
+    assert items[0]["published_at"] == "2026-11-07T08:28:30+00:00"
+    assert items[0]["url"] == "https://t.me/V_Zelenskiy_official/21704"
+    assert "перемовин" in items[0]["text"]
+
+
+def test_collector_keeps_the_post_behind_a_video_duration_and_the_first_screen():
+    from datetime import timedelta
+
+    from news_agent.ingestion.collector import _telegram
+    from news_agent.ingestion.html_fetch import RateLimiter
+    from news_agent.ingestion.robots import RobotsCache
+    from news_agent.models import SourceRecord
+
+    def widget(post_id: str, stamp: str, text: str, duration: bool = False) -> str:
+        clock = f'<time class="message_video_duration js-message_video_duration">1:10</time>' if duration else ""
+        return f"""
+        <div class="tgme_widget_message" data-post="V_Zelenskiy_official/{post_id}">
+          {clock}
+          <div class="tgme_widget_message_text">{text}</div>
+          <a class="tgme_widget_message_date" href="https://t.me/V_Zelenskiy_official/{post_id}"><time class="time" datetime="{stamp}">{stamp}</time></a>
+        </div>
+        """
+
+    pages = {
+        "https://t.me/s/V_Zelenskiy_official": widget("21710", "2026-11-07T09:10:00+00:00", "Пізніший пост поза вікном."),
+        "https://t.me/s/V_Zelenskiy_official?before=21710": widget(
+            "21704",
+            "2026-11-07T08:28:30+00:00",
+            "До тристоронніх перемовин Росія готується.",
+            duration=True,
+        )
+        + widget("21690", "2026-11-07T07:00:00+00:00", "Раніший пост поза вікном."),
+    }
+    asked: list[str] = []
+
+    class Response:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+    class Client:
+        def get(self, url, headers=None, follow_redirects=True):
+            asked.append(url)
+            return Response(pages.get(url, ""))
+
+    source = SourceRecord(name="Владимир Зеленский", url="https://t.me/V_Zelenskiy_official", source_type="social")
+    utc3 = timezone(timedelta(hours=3))
+    since = datetime(2026, 11, 7, 10, 48, tzinfo=utc3)
+    until = datetime(2026, 11, 7, 11, 50, tzinfo=utc3)
+    items = _telegram(
+        source,
+        Client(),
+        RobotsCache("test", respect=False),
+        RateLimiter(0),
+        8,
+        since,
+        until,
+        "test",
+    )
+    assert [item["url"] for item in items] == ["https://t.me/V_Zelenskiy_official/21704"]
+    assert items[0]["published_at"] == "2026-11-07T08:28:30+00:00"
+    assert asked == [
+        "https://t.me/s/V_Zelenskiy_official",
+        "https://t.me/s/V_Zelenskiy_official?before=21710",
+    ]
+
+
 def test_a_name_elsewhere_on_the_page_does_not_become_the_author():
     from news_agent.extraction.people import bind_author
     from news_agent.models import Draft
@@ -142,6 +218,57 @@ def test_inner_quote_does_not_cut_the_statement():
     assert draft.quote is not None
     assert draft.quote.startswith("На нинішньому етапі")
     assert "дорожніх картах" in draft.quote
+
+
+def test_own_channel_keeps_the_whole_post_not_the_inner_quote():
+    from news_agent.extraction.people import bind_author
+    from news_agent.models import Draft
+
+    catalog = load_catalog()
+    post = (
+        "Коли Путін захопив Крим, Європа просила не ескалувати. "
+        "Мене запитали: «А чому ти так вважаєш?» І я відповів: «Бо він прийшов у столицю».\n"
+        "З інтерв’ю ZDF. (2/3)"
+    )
+    draft = Draft(
+        item_id="21678",
+        source_name="Владимир Зеленский",
+        source_url="https://t.me/s/V_Zelenskiy_official",
+        url="https://t.me/V_Zelenskiy_official/21678",
+        title="Владимир Зеленский",
+        text=post,
+        quote="А чому ти так вважаєш?",
+        quote_valid=True,
+        person_name="Владимир Зеленский",
+        language="uk",
+    )
+    bind_author(draft, catalog)
+    assert draft.quote == post
+    assert "прийшов у столицю" in (draft.quote or "")
+    assert draft.quote_valid
+
+
+def test_nested_guillemets_do_not_end_the_quote():
+    from news_agent.extraction.people import bind_author
+    from news_agent.models import Draft
+
+    catalog = load_catalog()
+    speech = (
+        "«Таурус» — це сенситивна тема. Скептики кажуть: «Ми допомагаємо Україні, а що Україна робить для нас?» "
+        "Ось вам приклад системи, яка захищає міста."
+    )
+    draft = Draft(
+        item_id="wire",
+        source_name="Интерфакс-Украина",
+        url="https://interfax.com.ua/news/general/2.html",
+        title="Зеленский о Таурусе",
+        text=f"Владимир Зеленский заявил: «{speech}»",
+    )
+    bind_author(draft, catalog)
+    assert draft.person_name == "Владимир Зеленский"
+    assert draft.quote is not None
+    assert "що Україна робить для нас" in draft.quote
+    assert "захищає міста" in draft.quote
 
 
 def test_zelensky_post_url_resolves_the_telegram_channel():
@@ -750,5 +877,108 @@ def test_article_that_names_telegram_uses_the_one_matching_post():
     assert article.original_url == original.url
     assert article.quote == post
     assert article.event_type == "пост в Телеграме"
+
+
+def test_note_tweet_is_read_to_the_end():
+    from news_agent.extraction.heuristic import draft_from_raw
+    from news_agent.ingestion.x_live import hydrate_post
+
+    short = (
+        "A durable ceasefire, followed by a just, comprehensive and lasting peace, must form the foundation "
+        "for any future discussions on Europe's security. Until then, we must ensure continued military and "
+        "financial support for Ukraine, step up sanctions on Russia and strengthen our"
+    )
+    full = (
+        short
+        + " response to Russian provocations and hostile acts.\n\n"
+        + "Joint Statement of Ministers following the informal meeting of the Council of the Baltic Sea States and Ukraine in Warsaw."
+    )
+
+    class Response:
+        def __init__(self, payload):
+            self.status_code = 200
+            self.text = "ok"
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    class Client:
+        def __init__(self):
+            self.urls = []
+
+        def get(self, url, params=None, follow_redirects=True):
+            self.urls.append(url)
+            if "syndication" in url:
+                return Response(
+                    {
+                        "text": short,
+                        "display_text_range": [0, len(short)],
+                        "note_tweet": {"id": "note"},
+                        "created_at": "2026-11-07T12:21:47.000Z",
+                        "user": {"screen_name": "MFAestonia"},
+                    }
+                )
+            return Response(
+                {
+                    "tweet": {
+                        "text": full,
+                        "author": {"screen_name": "MFAestonia"},
+                        "created_at": "Sat Nov 07 12:21:47 +0000 2026",
+                    }
+                }
+            )
+
+    client = Client()
+    post = hydrate_post(client, "2119042631112036463")
+    assert post["text"].endswith("Warsaw.")
+    assert "hostile acts" in post["text"]
+    assert not post["text_truncated"]
+    assert any("fxtwitter" in url for url in client.urls)
+
+    class Broken(Client):
+        def get(self, url, params=None, follow_redirects=True):
+            if "syndication" in url:
+                return Response(
+                    {
+                        "text": short,
+                        "note_tweet": {"id": "note"},
+                        "created_at": "2026-11-07T12:21:47.000Z",
+                        "user": {"screen_name": "MFAestonia"},
+                    }
+                )
+            raise OSError("mirror down")
+
+    cut = hydrate_post(Broken(), "2119042631112036463")
+    assert cut["text"] == short
+    assert cut["text_truncated"] is True
+
+    class Quiet:
+        def detect_language(self, text):
+            return "en"
+
+        def translate(self, text, language):
+            return None
+
+    draft = draft_from_raw(cut, Quiet())
+    assert draft.full_text_unavailable
+
+    finished = "The ceasefire has to hold."
+
+    class ShortOnly:
+        def get(self, url, params=None, follow_redirects=True):
+            assert "syndication" in url
+            return Response(
+                {
+                    "text": finished,
+                    "created_at": "2026-11-07T12:21:47.000Z",
+                    "user": {"screen_name": "MFAestonia"},
+                }
+            )
+
+    kept = hydrate_post(ShortOnly(), "1")
+    assert kept["text"] == finished
+    assert kept["text_truncated"] is False
+
 
 

@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+import re
 from typing import Protocol
 
 from news_agent.extraction.quotes import norm_ws
 from news_agent.rules.topics import classify_topics
+
+_ABBR_END = re.compile(
+    r"(?:^|\s)(?:н\.п|т\.д|т\.п|т\.е|т\.к|и\.о|см|ул|стр|рис|проф|тов|ім|ім\.)\.$",
+    re.IGNORECASE,
+)
 
 
 def detect_language(text: str) -> str:
@@ -27,6 +33,32 @@ def detect_language(text: str) -> str:
     if any(token in f" {lowered} " for token in (" le ", " la ", " les ", " des ", " une ")):
         return "fr"
     return "en"
+
+
+def real_sentences(text: str, count: int = 2, limit: int = 500) -> str:
+    """First sentences, without cutting an abbreviation such as «н.п.»."""
+    flat = re.sub(r"\s+", " ", (text or "")).strip()
+    if not flat:
+        return ""
+    parts = re.split(r"(?<=[.!?])\s+", flat)
+    kept: list[str] = []
+    buf = ""
+    for part in parts:
+        buf = f"{buf} {part}".strip()
+        if _ABBR_END.search(buf):
+            continue
+        kept.append(buf)
+        buf = ""
+        if len(kept) >= count:
+            break
+    if buf and len(kept) < count:
+        kept.append(buf)
+    joined = " ".join(kept).strip()
+    if len(joined) > limit:
+        joined = joined[:limit].rsplit(" ", 1)[0].rstrip(" ,;:")
+        if joined and joined[-1] not in ".!?":
+            joined += "."
+    return joined
 
 
 class LanguageModel(Protocol):
@@ -60,7 +92,7 @@ class MockLLM:
         clean = norm_ws(text)
         if not clean:
             return ""
-        return clean.split(".")[0][:240]
+        return real_sentences(clean, 2, limit=240)
 
 
 class NoneLLM(MockLLM):

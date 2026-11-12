@@ -111,7 +111,7 @@ def test_highlights_cap_and_additional_context_cap():
             )
         )
     review = render_review(main + context, since, since + timedelta(hours=24))
-    assert len(review.highlights) == 10
+    assert len(review.highlights) == 12
     assert len(review.additional) == 15
     assert "Оглавление" not in review.markdown
     assert "[к разделу](#b1)" in review.markdown
@@ -120,6 +120,71 @@ def test_highlights_cap_and_additional_context_cap():
     section = review.markdown.split("## Дополнительный контекст", 1)[1]
     assert "https://example.com/full-story" in section
     assert "Цитата (если есть)" not in section
+
+
+def test_air_force_and_staff_notes_survive_the_context_cap():
+    since = datetime(2026, 11, 3, 15, tzinfo=UTC3)
+    ordinary = [
+        _statement(
+            statement_key=f"c{index}",
+            event_key=f"c{index}",
+            bucket="context",
+            author_label=f"Союзник {index}",
+            description=f"Короткая заметка номер {index}.",
+            resonance=20 - index,
+            statement_time=since + timedelta(minutes=index + 1),
+        )
+        for index in range(16)
+    ]
+    protected = [
+        _statement(
+            statement_key="air",
+            event_key="air",
+            bucket="context",
+            context_required=True,
+            author_label="Воздушные силы ВСУ",
+            description="Реактивный БПЛА мимо Жашкова в направлении Киевской области.",
+            resonance=0,
+            statement_time=since + timedelta(hours=2),
+        ),
+        _statement(
+            statement_key="staff",
+            event_key="staff",
+            bucket="context",
+            context_required=True,
+            author_label="Генеральный штаб ВСУ",
+            description="Оперативная информация по состоянию на 22:00.",
+            resonance=0,
+            statement_time=since + timedelta(hours=3),
+        ),
+    ]
+    review = render_review(ordinary + protected, since, since + timedelta(hours=24))
+    assert "Воздушные силы ВСУ" in review.markdown
+    assert "Генеральный штаб ВСУ" in review.markdown
+    assert "### [" not in review.markdown
+    assert len(review.additional) == 17
+
+
+def test_required_context_keeps_the_message_after_the_author():
+    review = render_review(
+        [
+            _statement(
+                statement_key="air",
+                event_key="air",
+                bucket="context",
+                context_required=True,
+                author_label="Воздушные силы ВСУ",
+                description="Реактивний БпЛА на Херсон.",
+                language="uk",
+                quote_original="Реактивний БпЛА на Херсон.",
+                quote_valid=True,
+            )
+        ],
+        datetime(2026, 11, 5, 5, 54, tzinfo=UTC3),
+        datetime(2026, 11, 5, 7, 54, tzinfo=UTC3),
+    )
+    assert "Реактивний БпЛА на Херсон." in review.markdown
+    assert "Воздушные силы ВСУ. Реактивний БпЛА на Херсон." in review.markdown
 
 
 def test_foreign_prose_stays_out_of_the_file_except_the_original_quote():
@@ -189,3 +254,133 @@ def test_two_stage_update_and_dry_run(tmp_path, demo_items):
     key_row = storage.conn.execute("SELECT statement_key FROM statements").fetchone()
     assert storage.count_updates(key_row["statement_key"]) >= 1
     storage.close()
+
+
+def test_same_speech_in_another_case_is_not_printed_again():
+    speech = "Европа продолжит военную помощь Украине и не оставит Киев без снарядов в эту зиму."
+    inflected = "Европа продолжит военную помощь Украины и не оставит Киев без снарядов в эту зиму."
+    statement = _statement(
+        person_name="Эммануэль Макрон",
+        author_label="Президент Франции, Эммануэль Макрон",
+        quote_original=speech,
+        quote_translation=speech,
+        description="Макрон говорит о военной помощи.",
+    )
+    review = render_review(
+        [statement],
+        datetime(2026, 11, 4, 15, tzinfo=UTC3),
+        datetime(2026, 11, 4, 18, tzinfo=UTC3),
+        priors=[
+            {
+                "review": "[16:00; 04.11.2026 - 18:00; 04.11.2026]",
+                "who": "Президент Франции, Эммануэль Макрон",
+                "speech": inflected.lower(),
+                "translation": inflected,
+                "original": "",
+                "event": "",
+                "urls": [],
+            }
+        ],
+    )
+    assert "Уже было в обзоре [16:00; 04.11.2026 - 18:00; 04.11.2026]." in review.markdown
+    assert "ПРЯМАЯ РЕЧЬ" not in review.markdown
+
+
+def test_fuller_archive_speech_becomes_the_quote_and_the_new_link_stays():
+    short = "Европа продолжит военную помощь Украине и не оставит Киев без снарядов."
+    full = (
+        "Европа продолжит военную помощь Украине и не оставит Киев без снарядов, "
+        "пока идёт война и пока это нужно самому Киеву на поле боя этой зимой."
+    )
+    statement = _statement(
+        person_name="Эммануэль Макрон",
+        author_label="Президент Франции, Эммануэль Макрон",
+        quote_original=short,
+        quote_translation=short,
+        description="Короткий пересказ сегодняшней заметки.",
+    )
+    review = render_review(
+        [statement],
+        datetime(2026, 11, 4, 15, tzinfo=UTC3),
+        datetime(2026, 11, 4, 18, tzinfo=UTC3),
+        priors=[
+            {
+                "review": "[10:00; 03.11.2026 - 12:00; 03.11.2026]",
+                "who": "Президент Франции, Эммануэль Макрон",
+                "speech": full.lower(),
+                "translation": full,
+                "original": "",
+                "event": "пресс-конференция — Брюссель",
+                "urls": [{"name": "Елисейский дворец", "url": "https://www.elysee.fr/macron/rechi"}],
+            }
+        ],
+    )
+    speech = review.markdown.split("**ПРЯМАЯ РЕЧЬ (перевод):**", 1)[1].split("**Отсылки:**", 1)[0]
+    assert full in speech
+    assert "https://example.com/full-story" in review.markdown
+    assert "https://www.elysee.fr/macron/rechi" in review.markdown
+    assert "более полный текст, обзор [10:00; 03.11.2026 - 12:00; 03.11.2026]" in review.markdown
+    assert "Основа — более полный текст из обзора [10:00; 03.11.2026 - 12:00; 03.11.2026]." in review.markdown
+    assert "Уже было" not in review.markdown
+
+
+def test_different_event_is_not_the_same_speech():
+    speech = "Европа продолжит военную помощь Украине и не оставит Киев без снарядов в эту зиму."
+    statement = _statement(
+        person_name="Эммануэль Макрон",
+        author_label="Президент Франции, Эммануэль Макрон",
+        quote_original=speech,
+        quote_translation=speech,
+        event_title="саммит совета",
+        event_type="саммит",
+        event_place="Брюссель",
+    )
+    review = render_review(
+        [statement],
+        datetime(2026, 11, 4, 15, tzinfo=UTC3),
+        datetime(2026, 11, 4, 18, tzinfo=UTC3),
+        priors=[
+            {
+                "review": "[10:00; 03.11.2026 - 12:00; 03.11.2026]",
+                "who": "Президент Франции, Эммануэль Макрон",
+                "speech": speech.lower(),
+                "translation": speech,
+                "original": "",
+                "event": "брифинг в парламенте — Париж",
+                "urls": [],
+            }
+        ],
+    )
+    assert "ПРЯМАЯ РЕЧЬ" in review.markdown
+    assert "Уже было" not in review.markdown
+    assert "более полный текст" not in review.markdown
+
+
+def test_prior_review_file_is_read_with_its_quote(tmp_path):
+    from news_agent.rules.repeats import load_prior_speeches
+
+    body = """# Обзор [10:00; 03.11.2026 - 12:00; 03.11.2026]
+
+### [11:00, 03.11.2026] — Президент Франции, Эммануэль Макрон — Помощь
+
+**Событие:** пресс-конференция — Брюссель
+
+**ПРЯМАЯ РЕЧЬ (перевод):**
+
+«Европа продолжит военную помощь Украине и не оставит Киев без снарядов в эту зиму совсем.»
+
+**Отсылки:**
+
+- Елисейский дворец, 11:00, 03.11.2026, UTC+3, https://www.elysee.fr/macron/rechi
+
+**Служебное:** —
+"""
+    (tmp_path / "old.md").write_text(body, encoding="utf-8")
+    (tmp_path / "stenogramma.md").write_text("# Стенограмма\n\n### нет\n", encoding="utf-8")
+    records = load_prior_speeches(str(tmp_path))
+    assert len(records) == 1
+    assert records[0]["who"] == "Президент Франции, Эммануэль Макрон"
+    assert "не оставит Киев" in records[0]["translation"]
+    assert records[0]["urls"] == [{"name": "Елисейский дворец", "url": "https://www.elysee.fr/macron/rechi"}]
+    assert "Брюссель" in records[0]["event"]
+

@@ -34,7 +34,7 @@ def sort_context(statements: list[Statement]) -> list[Statement]:
 
 
 def select_highlights(statements: list[Statement], limit: int = 10) -> list[Statement]:
-    """File-1 §2.2. Do not pad if fewer than 7 exist. Never include archive items."""
-    pool = [item for item in statements if item.bucket == "main" and not item.is_archive]
+    """Every main block, in the same order as the body. The limit only applies when a caller sets it."""
+    pool = [item for item in statements if item.bucket == "main"]
     ordered = sorted(pool, key=statement_sort_key)
     return ordered[:limit]

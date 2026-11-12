@@ -281,6 +281,49 @@ def _append(notes: list[str], value: str | None) -> None:
         notes.append(value)
 
 
+def _fold(value: str) -> str:
+    return (value or "").lower().translate(str.maketrans({"ё": "е", "і": "и", "ї": "и", "є": "е", "ґ": "г"}))
+
+
+def routine_feed(draft: Draft, source: SourceRecord | None) -> str | None:
+    """Operational sitreps of the AFU General Staff and Air Force are not used.
+
+    They do not enter the main file or the additional context. A named person's
+    statement on those channels is not a sitrep and stays in the main file.
+    """
+    if (draft.person_name or "").strip():
+        return None
+    label = _fold(
+        " ".join(
+            filter(
+                None,
+                [
+                    source.name if source else "",
+                    draft.source_name,
+                    draft.organ_name,
+                    draft.url,
+                    draft.source_url,
+                ],
+            )
+        )
+    )
+    body = _fold(" ".join(filter(None, [draft.quote, draft.title, draft.text])))
+    if "kpszsu" in label or "воздушн" in label or "повитрян" in label:
+        return "air"
+    staff = "generalstaff" in label or "генштаб" in label or ("генеральн" in label and "штаб" in label)
+    sitrep = bool(
+        re.search(
+            r"сбит|збит|подавлен|поразен|уражен|бойов|зиткнен|столкновен|"
+            r"оперативн|станом на|втрат|потери|повітрян|shahed|шахед|геранер|"
+            r"бпла|ударн",
+            body,
+        )
+    )
+    if staff and sitrep:
+        return "staff"
+    return None
+
+
 def _first_sentences(text: str, count: int = 3) -> str:
     parts = re.split(r"(?<=[.!?])\s+", text.strip())
     parts = [part for part in parts if part]
@@ -288,12 +331,22 @@ def _first_sentences(text: str, count: int = 3) -> str:
 
 
 def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | None, str]:
+    from news_agent.extraction.people import purge_mixed_speech
+
+    purge_mixed_speech(draft)
     geography_irrelevant(draft.country)
     source = find_source(catalog, draft)
     if forbidden_source(draft, source, catalog):
         return None, f"запрещённый или неразрешённый источник: {draft.source_name}"
     if is_excluded_country(draft.country):
         return None, "страна автора исключена (Россия/Беларусь)"
+    feed = routine_feed(draft, source)
+    if feed:
+        return None, (
+            "оперативная сводка Генерального штаба ВСУ не учитывается"
+            if feed == "staff"
+            else "сводка Воздушных сил ВСУ не учитывается"
+        )
 
     material, type_notes = assign_material_type(draft, source)
     if material is None:
@@ -342,7 +395,9 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
     if date_unknown:
         archived, archive_note = mark_archive(draft.published_at, since, until)
 
-    basis = " ".join(filter(None, [draft.quote, draft.paraphrase, draft.title]))
+    basis = " ".join(filter(None, [draft.quote, draft.paraphrase, draft.title, draft.text if routine_feed(draft, source) else ""]))
+    if routine_feed(draft, source) and not draft.topics:
+        draft.topics = ["T-3.3"]
     if not draft.topics and not draft.outside_topic and not draft.significant and not mentions_subject(basis):
         return None, "нет темы мониторинга"
     topics = classify_topics(basis, draft.topics)
@@ -558,6 +613,7 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
     headline = draft.headline.strip() or (draft.title.strip() or "Высказывание")[:180]
     description = draft.description.strip() or "Краткое содержание отдельно не подготовлено; см. отсылки."
     media_name = short_media_name(ref.source_name) if material == "C" else ""
+    context_required = False
 
     context_quote = None
     if bucket == "context":
@@ -611,6 +667,7 @@ def evaluate(draft: Draft, catalog: Catalog, since, until) -> tuple[Statement | 
         media_name=media_name,
         context_reason=context_reason,
         context_quote=context_quote,
+        context_required=context_required,
         refs=refs,
         full_text_unavailable=draft.full_text_unavailable,
         not_in_directory=not_in_directory,
@@ -634,6 +691,8 @@ def uncertain_on_topic(draft: Draft, catalog: Catalog) -> Statement | None:
     and not a main-file block. Forbidden sources and Russia/Belarus authors stay out.
     """
     source = find_source(catalog, draft)
+    if routine_feed(draft, source):
+        return None
     if forbidden_source(draft, source, catalog):
         return None
     if is_excluded_country(draft.country):

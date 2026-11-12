@@ -3,9 +3,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import threading
 from pathlib import Path
 
+from news_agent.checkpoint import checkpoint_file, read_checkpoint
 from news_agent.runner import run_agent
 from news_agent.timeutil import parse_dt
 
@@ -23,6 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--until", required=True)
     parser.add_argument("--status", required=True)
     parser.add_argument("--database", required=True)
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
     status_path = Path(args.status)
     gate = threading.Lock()
@@ -45,6 +48,29 @@ def main(argv: list[str] | None = None) -> int:
         "until": args.until[:16],
     }
     write_status(status_path, state)
+    checkpoint = checkpoint_file(status_path)
+    resumed_items = None
+    resumed_translations = None
+    if args.resume:
+        if not checkpoint.is_file():
+            state.update({"status": "error", "error": "Нет сохранённого сбора", "message": "Продолжить нечего"})
+            write_status(status_path, state)
+            return 1
+        saved = read_checkpoint(checkpoint)
+        resumed_items = saved["items"]
+        resumed_translations = saved["translations"]
+        state["items"] = len(resumed_items)
+        state["message"] = f"Продолжаю с сохранённого сбора, материалов {len(resumed_items)}"
+        write_status(status_path, state)
+
+    def _interrupt(_signum, _frame) -> None:
+        state["status"] = "interrupted"
+        state["message"] = "Прогон прерван. Он продолжится с сохранённого сбора."
+        write_status(status_path, state)
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, _interrupt)
+    signal.signal(signal.SIGINT, _interrupt)
 
     def progress(done: int, total: int, source: str, items: int) -> None:
         with gate:
@@ -55,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
                     "total": total,
                     "source": source,
                     "items": items,
-            "message": "Идёт отбор",
+                    "message": "Идёт отбор",
                 }
             )
             write_status(status_path, state)
@@ -73,7 +99,8 @@ def main(argv: list[str] | None = None) -> int:
             database=args.database,
             since=parse_dt(args.since),
             until=parse_dt(args.until),
-            live=True,
+            items=resumed_items,
+            live=resumed_items is None,
             llm_mode="live" if api_key else "none",
             api_key=api_key,
             base_url=os.environ.get("NEWS_AGENT_LLM_BASE_URL") or "https://api.x.ai/v1",
@@ -83,6 +110,8 @@ def main(argv: list[str] | None = None) -> int:
             on_note=note,
             stats=stats,
             rps=1.0,
+            checkpoint_path=str(checkpoint),
+            translations=resumed_translations,
         )
     except Exception as exc:
         state.update({"status": "error", "error": str(exc), "message": "Прогон остановился с ошибкой"})

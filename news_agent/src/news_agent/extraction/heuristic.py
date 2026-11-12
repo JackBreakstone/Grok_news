@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-import re
-
-from news_agent.extraction.quotes import quote_is_substring, strip_wrapping_quotes
+from news_agent.extraction.quotes import first_outer_quote, quote_is_substring, strip_wrapping_quotes
 from news_agent.models import Draft
 from news_agent.timeutil import parse_dt
-
-_QUOTE_RE = re.compile(r"«([^»]{12,})»|“([^”]{12,})”|\"([^\"]{12,})\"")
 
 
 def _analysis(item: dict) -> dict:
@@ -20,9 +16,8 @@ def draft_from_raw(item: dict, llm) -> Draft:
     language = str(analysis.get("language") or item.get("language") or llm.detect_language(text) or "und")
     quote = analysis.get("quote")
     if quote is None:
-        match = _QUOTE_RE.search(text)
-        if match:
-            quote = next(group for group in match.groups() if group)
+        quote = first_outer_quote(text)
+        if quote:
             quote = strip_wrapping_quotes(quote)
     paraphrase = analysis.get("paraphrase")
     translation = analysis.get("translation_ru")
@@ -77,7 +72,7 @@ def draft_from_raw(item: dict, llm) -> Draft:
         edited=bool(analysis.get("edited")),
         archive_url=str(analysis.get("archive_url") or ""),
         status_noted_at=noted,
-        full_text_unavailable=bool(analysis.get("full_text_unavailable")),
+        full_text_unavailable=bool(analysis.get("full_text_unavailable") or item.get("text_truncated")),
         refuted=bool(analysis.get("refuted")),
         refutation_note=str(analysis.get("refutation_note") or ""),
         literal=bool(analysis.get("literal")),

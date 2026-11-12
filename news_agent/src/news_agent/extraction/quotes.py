@@ -23,6 +23,112 @@ def quote_is_substring(quote: str | None, source_text: str | None) -> bool:
     return needle in haystack
 
 
+_STORY_DATE = re.compile(r"\b\d{2}\.\d{2}\.\d{4}\b")
+_TEASER_RAIL = re.compile(
+    r"\n\d{2}\.\d{2}\.\d{4}\s*[·.]\s*\d{1,2}:\d{2}\s*\n+\s*(?:Читати|Читать|Read more|Weiterlesen)\b",
+    re.IGNORECASE,
+)
+
+
+def is_news_listing(text: str | None) -> bool:
+    """A sidebar or a 'read more' rail is several stories, not one person's speech."""
+    sample = text or ""
+    if not sample.strip():
+        return False
+    dates = _STORY_DATE.findall(sample)
+    lowered = sample.lower()
+    read_marks = lowered.count("читати") + lowered.count("читать") + lowered.count("read more")
+    if len(dates) >= 2:
+        return True
+    if dates and read_marks:
+        return True
+    if read_marks >= 2:
+        return True
+    return False
+
+
+def drop_news_rail(text: str | None) -> str:
+    """Keep the article. Cut the dated 'read next' column that sites append after it."""
+    source = text or ""
+    match = _TEASER_RAIL.search("\n" + source)
+    if not match:
+        return source
+    cut = match.start() - 1
+    if cut < 200:
+        return source
+    return source[:cut].rstrip()
+
+
+_SITE_MENU = re.compile(r"skip to main content|skip to content", re.IGNORECASE)
+_SITE_FOOT = re.compile(
+    r"\n\s*Agenda\s*\n\s*There are no items yet\b|\n\s*copyright\b|\n\s*all rights reserved\b",
+    re.IGNORECASE,
+)
+
+
+def drop_site_menu(text: str | None) -> str:
+    """A 'skip to content' link means the page menu was saved instead of the statement."""
+    source = text or ""
+    if not _SITE_MENU.search(source[:2500]):
+        return source
+    lines = source.splitlines()
+    start = next((index for index, line in enumerate(lines) if len(line.strip()) >= 140), None)
+    if start is None:
+        return source
+    body = "\n".join(lines[start:]).strip()
+    foot = _SITE_FOOT.search("\n" + body)
+    if foot and foot.start() > 80:
+        body = body[: foot.start() - 1].rstrip()
+    kept = [
+        line
+        for line in body.splitlines()
+        if line.strip().lower() not in {"publicat:", "publicat"}
+        and not re.match(r"^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d", line.strip())
+    ]
+    return "\n".join(kept).strip() or source
+
+
+def outer_quote_spans(text: str) -> list[tuple[int, int]]:
+    """Outermost quote spans. An inner » or ” does not end the speech."""
+    spans: list[tuple[int, int]] = []
+    pairs = (("«", "»"), ("“", "”"))
+    index = 0
+    length = len(text)
+    while index < length:
+        opener = text[index]
+        closer = next((right for left, right in pairs if left == opener), "")
+        if not closer:
+            index += 1
+            continue
+        depth = 1
+        cursor = index + 1
+        while cursor < length and depth:
+            char = text[cursor]
+            if opener != '"' and char == opener:
+                depth += 1
+            elif char == closer:
+                depth -= 1
+            cursor += 1
+        if depth == 0:
+            spans.append((index + 1, cursor - 1))
+            index = cursor
+        else:
+            index += 1
+    return spans
+
+
+def first_outer_quote(text: str) -> str | None:
+    sample = text or ""
+    for start, end in outer_quote_spans(sample):
+        inner = sample[start:end].strip()
+        if len(inner) >= 12:
+            return inner
+    match = re.search(r"\"([^\"\n]{12,})\"", sample)
+    if match:
+        return match.group(1).strip()
+    return None
+
+
 def strip_wrapping_quotes(text: str) -> str:
     value = text.strip()
     pairs = [("«", "»"), ("\"", "\""), ("“", "”"), ("„", "“"), ("'", "'")]
@@ -34,6 +140,16 @@ def strip_wrapping_quotes(text: str) -> str:
                 value = value[len(left) : -len(right)].strip()
                 changed = True
     return value
+
+
+def is_cut_off(text: str | None) -> bool:
+    """A teaser that stops mid-sentence is not the speech. O-2.8, not a finished quote."""
+    value = (text or "").strip()
+    if not re.search(r"(?:\.\.\.|…)\s*$", value):
+        return False
+    if re.search(r"[,:;(\[]\s*(?:\.\.\.|…)\s*$", value):
+        return True
+    return not bool(re.search(r"[.!?»\"”]\s*(?:\.\.\.|…)\s*$", value))
 
 
 def word_count(text: str) -> int:
@@ -63,8 +179,8 @@ def extend_verbatim(fragment: str | None, page: str | None) -> str:
     if needle not in flat:
         return source
     best = needle
-    for match in re.finditer(r"«([^»]{40,6000})»|“([^”]{40,6000})”", cleaned):
-        inner = norm_ws(next(group for group in match.groups() if group))
+    for start, end in outer_quote_spans(cleaned):
+        inner = norm_ws(cleaned[start:end])
         if needle in inner and len(inner) > len(best):
             best = inner
     if len(best) < len(needle) + 20:
@@ -78,7 +194,7 @@ def extend_verbatim(fragment: str | None, page: str | None) -> str:
                 if chosen and _stops_speech(part):
                     break
                 nxt = f"{chosen} {part}".strip()
-                if len(nxt) > 4000:
+                if len(nxt) > 20000:
                     break
                 chosen = nxt
                 if needle in norm_ws(chosen) and len(norm_ws(chosen)) > len(best):

@@ -135,8 +135,6 @@ def _row(draft, speech: str) -> dict:
 
 def _line(row: dict) -> str:
     fragment = row["fragment"]
-    if len(fragment) > 180:
-        fragment = fragment[:177].rstrip() + "…"
     return f"Карта: «{fragment}» — {row['source']}, тип {row['type']}, {row['time']}, {row['url']}"
 
 

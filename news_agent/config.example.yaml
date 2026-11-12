@@ -14,3 +14,4 @@ respect_robots: true
 max_items_per_source: 20
 log_level: INFO
 include_out_of_period: true
+cluster_threshold: 0.72

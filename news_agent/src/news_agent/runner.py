@@ -2,21 +2,23 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+from pathlib import Path
 
 from news_agent.extraction.heuristic import draft_from_raw
-from news_agent.extraction.people import bind_author, correct_speaker, mark_native_event, note_known_form
+from news_agent.extraction.people import bind_author, correct_speaker, mark_native_event, note_known_form, purge_mixed_speech
 from news_agent.ingestion.collector import collect_live, load_fixture_items
 from news_agent.models import ReviewDocument
-from news_agent.nlp.base import MockLLM, NoneLLM
+from news_agent.nlp.base import MockLLM, NoneLLM, real_sentences
 from news_agent.nlp.live import LiveLLM
 from news_agent.pipeline import merge_statement, resolve_period
 from news_agent.rendering.markdown import prose_is_russian, render_review
 from news_agent.rules.engine import evaluate, find_source, uncertain_on_topic
 from news_agent.rules.reconstruct import reconstruct_quotes
-from news_agent.rules.speech import stitch_threads
+from news_agent.rules.speech import mark_serial_parts, stitch_threads
 from news_agent.rules.who import is_excluded_country, match_person
 from news_agent.seed import load_catalog
 from news_agent.storage import Storage
+from news_agent.checkpoint import digest, write_checkpoint
 from news_agent.timeutil import UTC3, parse_dt
 
 
@@ -53,6 +55,8 @@ def run_agent(
     on_progress=None,
     on_note=None,
     stats: dict | None = None,
+    checkpoint_path: str | None = None,
+    translations: dict | None = None,
 ) -> ReviewDocument:
     start, end = resolve_period(since, until, now=now)
     catalog = load_catalog(activate_candidates=activate_candidates)
@@ -114,11 +118,22 @@ def run_agent(
             on_note(f"Разбор материалов {index} из {total_items}")
         if not dry_run and index % 25 == 0:
             storage.conn.commit()
+    if not dry_run:
+        storage.conn.commit()
+    remembered = dict(translations or {})
+
+    def remember() -> None:
+        if checkpoint_path:
+            write_checkpoint(Path(checkpoint_path), raw_items, remembered)
+
+    remember()
     for draft in drafts:
+        purge_mixed_speech(draft)
         bind_author(draft, catalog)
         correct_speaker(draft, catalog)
         mark_native_event(draft, catalog)
         note_known_form(draft)
+        purge_mixed_speech(draft)
     drafts = _collapse_echoes(drafts)
     for draft in drafts:
         if not draft.description or _chrome(draft.description):
@@ -133,10 +148,16 @@ def run_agent(
             draft.headline = _plain_title(draft.description or draft.title or "Высказывание")
         if draft.title:
             draft.title = _plain_title(draft.title)
+    drafts = mark_serial_parts(drafts)
     drafts = stitch_threads(drafts)
     if live:
         _seek_originals(drafts, catalog, api_key=api_key, user_agent=user_agent, on_note=on_note, stats=stats)
     drafts = reconstruct_quotes(drafts, catalog)
+    for draft in drafts:
+        purge_mixed_speech(draft)
+    from news_agent.skills.live_bridge import apply_live_skills
+
+    apply_live_skills(drafts, catalog, stats)
     drafts.sort(key=lambda draft: draft.published_at or draft.statement_at or datetime.min.replace(tzinfo=UTC3))
 
     produced: dict[str, object] = {}
@@ -183,8 +204,24 @@ def run_agent(
             storage.save_statement(merged, run_id, updates)
 
     kept = list(produced.values())
-    _translate_kept(kept, api_key=api_key if llm_mode == "live" else "", base_url=base_url, model=model, on_note=on_note)
-    _translate_context(kept, api_key=api_key if llm_mode == "live" else "", base_url=base_url, model=model, on_note=on_note)
+    _translate_kept(
+        kept,
+        api_key=api_key if llm_mode == "live" else "",
+        base_url=base_url,
+        model=model,
+        on_note=on_note,
+        translations=remembered,
+        remember=remember,
+    )
+    _translate_context(
+        kept,
+        api_key=api_key if llm_mode == "live" else "",
+        base_url=base_url,
+        model=model,
+        on_note=on_note,
+        translations=remembered,
+        remember=remember,
+    )
 
     from news_agent.rules.repeats import load_prior_speeches
 
@@ -244,7 +281,7 @@ def _handleish(value: str) -> bool:
 def _lead(text: str) -> str:
     clean = re.sub(r"https://t\.co/\w+", "", text or "").replace("\n", " ")
     clean = _plain_title(clean)
-    sentence = re.split(r"(?<=[.!?])\s+", clean.strip())[0]
+    sentence = real_sentences(clean, 1, limit=240)
     return sentence[:240].strip()
 
 
@@ -305,21 +342,47 @@ def _plain_title(value: str) -> str:
     for marker in (" Останні новини", " Послуги ", " | ", " — EADaily", " - ABC", " - Укринформ"):
         if marker in title:
             title = title.split(marker)[0]
-    return title[:180].strip()
+    if len(title) <= 180:
+        return title.strip()
+    window = title[:180]
+    cut = max(window.rfind(". "), window.rfind("! "), window.rfind("? "))
+    if cut >= 40:
+        return window[: cut + 1].strip()
+    return window.rsplit(" ", 1)[0].rstrip(" ,;:").strip()
 
 
-def _translate_kept(statements: list, *, api_key: str, base_url: str, model: str, on_note) -> None:
-    """Translate only quotes that already passed the rules. A slow model must not stall the run."""
+def _translate_kept(
+    statements: list,
+    *,
+    api_key: str,
+    base_url: str,
+    model: str,
+    on_note,
+    translations: dict | None = None,
+    remember=None,
+) -> None:
+    """Translate only quotes that already passed the rules. A saved translation is not requested again."""
+    cache = translations if translations is not None else {}
     pending = [
         statement
         for statement in statements
         if statement.material_type in {"A", "B"}
         and statement.quote_valid
         and statement.quote_original
-        and (statement.language or "").lower() not in {"", "ru"}
+        and not prose_is_russian(statement.quote_original)
+        and (statement.language or "").lower() != "ru"
         and not statement.quote_translation
     ]
-    if not pending or not api_key:
+    still = []
+    for statement in pending:
+        cached = cache.get(digest(statement.quote_original))
+        if cached and prose_is_russian(cached):
+            statement.quote_translation = cached
+            statement.translation_missing = False
+            _use_translation_as_prose(statement, cached)
+        else:
+            still.append(statement)
+    if not still or not api_key:
         return
     translator = LiveLLM(
         api_key=api_key,
@@ -327,25 +390,98 @@ def _translate_kept(statements: list, *, api_key: str, base_url: str, model: str
         model=model or "grok-4",
         timeout=25,
     )
-    for index, statement in enumerate(pending[:20], start=1):
+    for index, statement in enumerate(still, start=1):
         if on_note:
-            on_note(f"Перевод цитаты {index} из {min(len(pending), 20)}: {statement.author_label}")
-        translated = translator.translate(statement.quote_original, statement.language)
-        if translated:
+            on_note(f"Перевод цитаты {index} из {len(still)}: {statement.author_label}")
+        translated = _translate_full(translator, statement.quote_original, statement.language)
+        if translated and prose_is_russian(translated):
             statement.quote_translation = translated
             statement.translation_missing = False
+            _use_translation_as_prose(statement, translated)
+            cache[digest(statement.quote_original)] = translated
+            if remember:
+                remember()
         else:
             statement.translation_missing = True
 
 
-def _translate_context(statements: list, *, api_key: str, base_url: str, model: str, on_note) -> None:
+def _translate_full(translator, text: str, language: str) -> str | None:
+    """One quote, in pieces if it is long. A failed piece is tried once more."""
+    chunks = _chunks(text, 1400)
+    parts: list[str] = []
+    for chunk in chunks:
+        got = translator.translate(chunk, language) or translator.translate(chunk, language)
+        if not got:
+            return None
+        parts.append(got.strip())
+    return "\n".join(part for part in parts if part)
+
+
+def _chunks(text: str, size: int) -> list[str]:
+    words = (text or "").split()
+    if not words:
+        return []
+    chunks: list[str] = []
+    current: list[str] = []
+    length = 0
+    for word in words:
+        if current and length + len(word) + 1 > size:
+            chunks.append(" ".join(current))
+            current = []
+            length = 0
+        current.append(word)
+        length += len(word) + 1
+    if current:
+        chunks.append(" ".join(current))
+    return chunks
+
+
+def _use_translation_as_prose(statement, translated: str) -> None:
+    from news_agent.extraction.quotes import norm_ws
+
+    if statement.context_required:
+        brief = real_sentences(translated, 1, limit=180)
+        if brief:
+            statement.description = brief
+            statement.headline = brief
+        return
+    fresh = real_sentences(translated, 2, limit=400)
+    if not fresh:
+        return
+    current = (statement.description or "").strip()
+    opening = real_sentences(translated, 1, limit=400)
+    prefix = bool(current) and norm_ws(translated).startswith(norm_ws(current)) and len(current) + 8 < len(opening)
+    chopped = not prose_is_russian(current) or (current and current[-1] not in ".!?…") or prefix
+    if chopped:
+        statement.description = fresh
+        statement.headline = opening
+
+
+def _translate_context(
+    statements: list,
+    *,
+    api_key: str,
+    base_url: str,
+    model: str,
+    on_note,
+    translations: dict | None = None,
+    remember=None,
+) -> None:
     """Context notes are 1–3 Russian sentences. Translate only those still in another language."""
+    cache = translations if translations is not None else {}
     pending = [
         statement
         for statement in statements
         if statement.bucket == "context" and statement.description and not prose_is_russian(statement.description)
     ]
-    if not pending or not api_key:
+    still = []
+    for statement in pending:
+        cached = cache.get(digest(statement.description))
+        if cached and prose_is_russian(cached):
+            statement.description = cached
+        else:
+            still.append(statement)
+    if not still or not api_key:
         return
     translator = LiveLLM(
         api_key=api_key,
@@ -353,9 +489,13 @@ def _translate_context(statements: list, *, api_key: str, base_url: str, model: 
         model=model or "grok-4",
         timeout=25,
     )
-    for index, statement in enumerate(pending[:15], start=1):
+    for index, statement in enumerate(still[:15], start=1):
         if on_note:
-            on_note(f"Перевод контекста {index} из {min(len(pending), 15)}")
-        translated = translator.translate(statement.description[:700], statement.language or "und")
+            on_note(f"Перевод контекста {index} из {min(len(still), 15)}")
+        source = statement.description
+        translated = translator.translate(source[:700], statement.language or "und")
         if translated and prose_is_russian(translated):
             statement.description = translated
+            cache[digest(source)] = translated
+            if remember:
+                remember()

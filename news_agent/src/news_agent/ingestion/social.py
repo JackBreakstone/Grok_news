@@ -14,7 +14,9 @@ def parse_public_telegram(html: str, source_name: str, source_url: str, page_url
             continue
         link = node.get("data-post")
         url = f"https://t.me/{link}" if link else page_url
-        time_node = node.select_one("time")
+        time_node = node.select_one("a.tgme_widget_message_date time[datetime]")
+        if time_node is None:
+            time_node = node.select_one("time[datetime]")
         published = time_node.get("datetime") if time_node else None
         items.append(
             {

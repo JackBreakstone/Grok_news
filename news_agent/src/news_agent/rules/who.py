@@ -79,6 +79,16 @@ def is_bih_presidency(country: str | None, position: str | None) -> bool:
     return "президиум" in blob or "predsjedni" in blob or "presidency" in blob
 
 
+def name_parts(value: str | None) -> list[str]:
+    """Whitespace tokens. A hyphen stays inside the token.
+
+    «Виллем-Александр» is one name. It is not a surname «Александр».
+    """
+    text = (value or "").lower().replace("ё", "е").replace("’", "'").replace("`", "'")
+    text = re.sub(r"[^a-zа-яіїєґ0-9' \-]", " ", text)
+    return [part for part in text.split() if part]
+
+
 def match_person(name: str | None, persons: list[PersonRecord]) -> PersonRecord | None:
     """Whole words only. A short token must be the surname, not a slice of a given name."""
     target = norm_name(name)
@@ -90,11 +100,11 @@ def match_person(name: str | None, persons: list[PersonRecord]) -> PersonRecord 
         return exact[0]
     hits: list[PersonRecord] = []
     for person in persons:
-        full = norm_name(person.full_name)
-        full_tokens = full.split()
-        if not full_tokens:
+        parts = name_parts(person.full_name)
+        # A hyphenated mononym has no surname. Do not match it by the second half.
+        if len(parts) < 2:
             continue
-        surname = full_tokens[-1]
+        surname = norm_name(parts[-1]).split()[-1]
         if len(surname) < 3:
             continue
         if len(target_tokens) == 1:

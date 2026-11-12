@@ -4,8 +4,8 @@ import re
 
 from news_agent.extraction.quotes import strip_wrapping_quotes
 from news_agent.models import ReviewDocument, Statement
-from news_agent.nlp.base import detect_language
-from news_agent.rules.repeats import already_out
+from news_agent.nlp.base import detect_language, real_sentences
+from news_agent.rules.repeats import adopt_fuller, classify_prior, note_shorter_prior
 from news_agent.rules.sorting import context_sort_key, select_highlights, statement_sort_key
 from news_agent.timeutil import fmt_bound, fmt_heading, fmt_hm, fmt_ref, same_utc3_clock
 
@@ -57,13 +57,7 @@ def prose_is_russian(text: str) -> bool:
 
 
 def _first_sentences(text: str, count: int = 3) -> str:
-    flat = re.sub(r"\s+", " ", (text or "")).strip()
-    parts = re.split(r"(?<=[.!?])\s+", flat)
-    parts = [part for part in parts if part]
-    joined = " ".join(parts[:count]).strip()
-    if len(joined) > 420:
-        joined = joined[:420].rsplit(" ", 1)[0].rstrip(" ,;:") + "."
-    return joined
+    return real_sentences(text, count, limit=420)
 
 
 def _ru_piece(text: str) -> str:
@@ -81,8 +75,15 @@ def _russian_description(statement: Statement, *, sentences: int = 3) -> str:
         cleaned = _clean_desc(candidate or "")
         if prose_is_russian(cleaned):
             return _first_sentences(cleaned, min(sentences, 2))
+    if statement.context_required:
+        original = _clean_desc(statement.description or statement.quote_original or "")
+        if original:
+            return _first_sentences(original, 1)
     topic = statement.main_topic_title or "мониторинга"
     if statement.bucket == "context":
+        original = _clean_desc(statement.description or statement.headline or "")
+        if original:
+            return _first_sentences(original, sentences)
         return f"Новость по теме «{topic}». Соответствие правилам отбора не подтверждено."
     return f"Заявление по теме «{topic}»."
 
@@ -103,7 +104,12 @@ def _highlight_body(statement: Statement) -> str:
     where = f" — {place}" if place else ""
     detail = _first_sentences(_plain_prose(_russian_description(statement)), 2)
     if len(detail) > 280:
-        detail = detail[:280].rsplit(" ", 1)[0].rstrip(" ,;:") + "."
+        window = detail[:280]
+        cut = max(window.rfind(". "), window.rfind("! "), window.rfind("? "))
+        if cut >= 40:
+            detail = window[: cut + 1].strip()
+        else:
+            detail = window.rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
     lead = f"{who} {verb}{where}."
     if not detail:
         return lead
@@ -260,10 +266,12 @@ def render_statement_block(statement: Statement, anchor: str) -> str:
 
 
 def _context_block(statement: Statement) -> str:
-    prose = _first_sentences(_russian_description(statement), 3)
+    count = 1 if statement.context_required else 3
+    prose = _first_sentences(_russian_description(statement, sentences=count), count)
     author = _ru_piece(statement.author_label)
     if author and author not in prose:
-        prose = _first_sentences(f"{author}. {prose}", 3)
+        combined = f"{author}. {prose}".strip()
+        prose = combined if statement.context_required else _first_sentences(combined, count)
     ref = statement.refs[0] if statement.refs else None
     link = ref.url if ref and ref.url else "Источник не указан."
     return "\n".join([prose, "", link])
@@ -283,23 +291,34 @@ def render_review(
     known: list[tuple[Statement, str]] = []
     fresh_main: list[Statement] = []
     for item in main:
-        review = already_out(item, priors or [])
-        if review:
-            known.append((item, review))
+        kind, prior = classify_prior(item, priors or [])
+        if kind == "same" and prior is not None:
+            known.append((item, str(prior["review"])))
         else:
+            if kind == "fuller" and prior is not None:
+                adopt_fuller(item, prior)
+            elif kind == "shorter" and prior is not None:
+                note_shorter_prior(item, prior)
             fresh_main.append(item)
     fresh_context: list[Statement] = []
     for item in context:
-        review = already_out(item, priors or [])
-        if review:
-            known.append((item, review))
+        kind, prior = classify_prior(item, priors or [])
+        if kind == "same" and prior is not None:
+            known.append((item, str(prior["review"])))
         else:
+            if kind == "fuller" and prior is not None:
+                adopt_fuller(item, prior)
+            elif kind == "shorter" and prior is not None:
+                note_shorter_prior(item, prior)
             fresh_context.append(item)
     context_sorted = sorted(fresh_context, key=context_sort_key)
+    required = [item for item in context_sorted if item.context_required]
+    ordinary = [item for item in context_sorted if not item.context_required]
     dropped_context = 0
-    if len(context_sorted) > _CONTEXT_LIMIT:
-        dropped_context = len(context_sorted) - _CONTEXT_LIMIT
-        context_sorted = context_sorted[:_CONTEXT_LIMIT]
+    if len(ordinary) > _CONTEXT_LIMIT:
+        dropped_context = len(ordinary) - _CONTEXT_LIMIT
+        ordinary = ordinary[:_CONTEXT_LIMIT]
+    context_sorted = sorted(ordinary + required, key=context_sort_key)
     if not fresh_main and not context_sorted and not known:
         phrase = (
             f"За период [{fmt_bound(since)} - {fmt_bound(until)}] "
@@ -319,7 +338,7 @@ def render_review(
             withheld,
         )
 
-    highlights = select_highlights(fresh_main, limit=10)
+    highlights = select_highlights(fresh_main, limit=max(len(fresh_main), 1))
     groups = group_statements(fresh_main)
     body_parts: list[str] = []
     structured_groups: list[dict] = []

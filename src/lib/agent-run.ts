@@ -86,6 +86,7 @@ function childEnv(): NodeJS.ProcessEnv {
     if (typeof value === "string") env[key] = value;
   }
   env.PYTHONPATH = "/workspace/news_agent/src";
+  env.PYTHONUNBUFFERED = "1";
   env.NEWS_AGENT_LLM_API_KEY = process.env.NEWS_AGENT_LLM_API_KEY || process.env.XAI_API_KEY || "";
   env.NEWS_AGENT_LLM_BASE_URL = process.env.NEWS_AGENT_LLM_BASE_URL || "https://api.x.ai/v1";
   return env;
@@ -167,29 +168,56 @@ export type StoredReview = {
 
 const REVIEWS = "/workspace/news_agent/reviews";
 
+function reviewDirectories(path: typeof import("node:path")): string[] {
+  const dirs = [REVIEWS, path.join(process.cwd(), "news_agent/reviews")];
+  return dirs.filter((dir, index) => dirs.indexOf(dir) === index);
+}
+
+function reviewRecord(
+  id: string,
+  markdown: string,
+  mtime: number,
+): StoredReview & { mtime: number } {
+  const parsed = periodFromMarkdown(markdown);
+  const until = parsed?.until || "";
+  return {
+    id,
+    since: parsed?.since || "",
+    until,
+    markdown,
+    name: storedName(id, markdown, until),
+    mtime,
+  };
+}
+
 export const listReviews = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => input)
   .handler(async (): Promise<StoredReview[]> => {
     const { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } = await import("node:fs");
     const path = await import("node:path");
     const { spawnSync } = await import("node:child_process");
-    mkdirSync(REVIEWS, { recursive: true });
+    const byId = new Map<string, StoredReview & { mtime: number }>();
     let wrote = false;
-    if (existsSync(RUNS)) {
-      for (const name of readdirSync(RUNS)) {
-        if (!name.endsWith(".json")) continue;
-        const id = name.slice(0, -5);
-        const target = path.join(REVIEWS, `${id}.md`);
-        if (existsSync(target)) continue;
-        try {
-          const raw = JSON.parse(readFileSync(path.join(RUNS, name), "utf8")) as { status?: string; markdown?: string };
-          if (raw.status !== "done" || !raw.markdown?.startsWith("# Обзор")) continue;
-          writeFileSync(target, raw.markdown);
-          wrote = true;
-        } catch {
-          // A broken status file does not hide the reviews already saved.
+    try {
+      if (existsSync(RUNS)) {
+        mkdirSync(REVIEWS, { recursive: true });
+        for (const name of readdirSync(RUNS)) {
+          if (!name.endsWith(".json")) continue;
+          const id = name.slice(0, -5);
+          const target = path.join(REVIEWS, `${id}.md`);
+          if (existsSync(target)) continue;
+          try {
+            const raw = JSON.parse(readFileSync(path.join(RUNS, name), "utf8")) as { status?: string; markdown?: string };
+            if (raw.status !== "done" || !raw.markdown?.startsWith("# Обзор")) continue;
+            writeFileSync(target, raw.markdown);
+            wrote = true;
+          } catch {
+            // A broken status file does not hide the reviews already saved.
+          }
         }
       }
+    } catch {
+      // The published host has no sandbox disk. Bundled copies still load below.
     }
     if (wrote) {
       const git = (args: string[]) => spawnSync("git", ["-C", "/workspace", ...args], { encoding: "utf8" });
@@ -200,23 +228,27 @@ export const listReviews = createServerFn({ method: "POST" })
         git(["push", "origin", "main"]);
       }
     }
-    const items: Array<StoredReview & { mtime: number }> = [];
-    for (const name of readdirSync(REVIEWS)) {
-      if (!name.endsWith(".md")) continue;
-      const id = name.slice(0, -3);
-      const full = path.join(REVIEWS, name);
-      const markdown = readFileSync(full, "utf8");
-      const parsed = periodFromMarkdown(markdown);
-      const until = parsed?.until || "";
-      items.push({
-        id,
-        since: parsed?.since || "",
-        until,
-        markdown,
-        name: storedName(id, markdown, until),
-        mtime: statSync(full).mtimeMs,
-      });
+    for (const dir of reviewDirectories(path)) {
+      if (!existsSync(dir)) continue;
+      for (const name of readdirSync(dir)) {
+        if (!name.endsWith(".md")) continue;
+        const id = name.slice(0, -3);
+        if (byId.has(id)) continue;
+        const full = path.join(dir, name);
+        byId.set(id, reviewRecord(id, readFileSync(full, "utf8"), statSync(full).mtimeMs));
+      }
     }
+    try {
+      const { bundledReviews } = await import("./bundled-reviews.server");
+      for (const [file, markdown] of Object.entries(bundledReviews)) {
+        const id = (file.split("/").pop() || "").replace(/\.md$/, "");
+        if (!id || byId.has(id) || typeof markdown !== "string") continue;
+        byId.set(id, reviewRecord(id, markdown, 0));
+      }
+    } catch {
+      // A dev server without the baked copies still has the disk folder.
+    }
+    const items = [...byId.values()];
     items.sort((left, right) => {
       if (left.until !== right.until) {
         if (!left.until) return 1;
