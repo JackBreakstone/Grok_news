@@ -34,9 +34,7 @@ def test_uncertain_on_topic_is_context_and_excluded_authors_stay_out():
         description="Россия нанесла ракетный удар по Украине. Подробности уточняются.",
     )
     extra = uncertain_on_topic(draft, catalog)
-    assert extra is not None
-    assert extra.bucket == "context"
-    assert extra.main_topic
+    assert extra is None
     excluded = draft.model_copy(update={"item_id": "lavrov", "country": "Россия", "person_name": "Сергей Лавров"})
     assert uncertain_on_topic(excluded, catalog) is None
     salary = draft.model_copy(
@@ -61,6 +59,30 @@ def test_uncertain_on_topic_is_context_and_excluded_authors_stay_out():
         }
     )
     assert uncertain_on_topic(putin, catalog) is None
+    cutlets = draft.model_copy(
+        update={
+            "item_id": "cutlets",
+            "source_name": "РБК-Украина — все новости",
+            "title": "Нежные котлеты с высоким содержанием белка, которые можно приготовить без масла",
+            "text": (
+                "РБК-Украина. Нежные котлеты с высоким содержанием белка, которые можно приготовить без масла. "
+                "Даже во время отключения света можно приготовить сочные куриные котлеты."
+            ),
+            "description": "Нежные котлеты с высоким содержанием белка, которые можно приготовить без масла.",
+            "topics": ["T-3.35"],
+        }
+    )
+    assert uncertain_on_topic(cutlets, catalog) is None
+    from news_agent.rules.engine import evaluate
+
+    statement, reason = evaluate(
+        cutlets,
+        catalog,
+        datetime(2026, 11, 12, 19, 15, tzinfo=UTC3),
+        datetime(2026, 11, 12, 20, 23, tzinfo=UTC3),
+    )
+    assert statement is None
+    assert reason != "ok"
 
 
 def test_quote_must_be_substring_after_whitespace_normalization():
@@ -665,4 +687,62 @@ def test_a_news_rail_is_not_a_quote_and_not_a_speaker():
     )
     assert statement is None or statement.bucket != "main" or "Кличко" not in (statement.author_label or "")
     assert reason != "ok" or (statement is not None and "водопостав" not in (statement.quote_original or "").lower())
+
+
+def test_govuk_release_about_ukrainian_drones_stays_and_a_recipe_does_not():
+    from news_agent.extraction.people import bind_author
+    from news_agent.ingestion.collector import _article_links, _published_from_html
+    from news_agent.models import Draft
+    from news_agent.rules.engine import evaluate
+    from news_agent.timeutil import in_period
+
+    html = """
+    <html><head>
+      <meta name="govuk:first-published-at" content="2026-11-12T17:07:37+00:00">
+    </head><body><p>Ukraine drone makers</p></body></html>
+    """
+    published = _published_from_html(html)
+    assert published is not None
+    assert in_period(
+        published,
+        datetime(2026, 11, 12, 19, 15, tzinfo=UTC3),
+        datetime(2026, 11, 12, 20, 23, tzinfo=UTC3),
+    ) is True
+    listing = """
+    <a href="https://www.gov.uk/search/news-and-communications#content">skip</a>
+    <a href="https://www.gov.uk/search/news-and-communications.atom">atom</a>
+    <a href="https://www.gov.uk/government/news/ukraines-drone-pioneers-bring-battle-tested-tech-and-high-skilled-jobs-to-britain">drones</a>
+    """
+    links = _article_links(listing, "https://www.gov.uk/search/news-and-communications", 8)
+    assert links == [
+        "https://www.gov.uk/government/news/ukraines-drone-pioneers-bring-battle-tested-tech-and-high-skilled-jobs-to-britain"
+    ]
+    catalog = load_catalog()
+    speech = (
+        "The Department for Business and Trade said Ukrainian drone makers will build unmanned aircraft in Britain. "
+        "The announcement brings battle-tested UAV technology and skilled jobs."
+    )
+    draft = Draft(
+        item_id="govuk-drones",
+        source_name="GOV.UK — новости и коммуникации",
+        source_url="https://www.gov.uk/search/news-and-communications",
+        url="https://www.gov.uk/government/news/ukraines-drone-pioneers-bring-battle-tested-tech-and-high-skilled-jobs-to-britain",
+        title="Ukraine’s drone pioneers bring battle-tested tech and high-skilled jobs to Britain",
+        text=speech,
+        published_at=published,
+        language="en",
+    )
+    bind_author(draft, catalog)
+    assert draft.material_hint == "B"
+    assert draft.organ_name
+    assert "Ukrainian drone" in (draft.quote or "")
+    statement, reason = evaluate(
+        draft,
+        catalog,
+        datetime(2026, 11, 12, 19, 15, tzinfo=UTC3),
+        datetime(2026, 11, 12, 20, 23, tzinfo=UTC3),
+    )
+    assert statement is not None, reason
+    assert statement.material_type == "B"
+    assert statement.bucket == "main"
 

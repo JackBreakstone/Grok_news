@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -429,6 +430,10 @@ def _article_links(html: str, page_url: str, limit: int) -> list[str]:
         path = parsed.path.lower()
         if path in {"", "/"} or href.rstrip("/") == page_url.rstrip("/"):
             continue
+        if parsed.fragment and path.rstrip("/") == urlparse(page_url).path.rstrip("/").lower():
+            continue
+        if path.endswith(".atom") or path.endswith("/email-signup") or "/search/" in path:
+            continue
         if not any(token in path for token in ("/news", "/press", "/article", "/statement", "/speech", "/actualit", "/20")):
             continue
         if href not in found:
@@ -452,15 +457,35 @@ def _published_from_html(html: str):
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(html or "", "html.parser")
-    for key in ("article:published_time", "datePublished", "pubdate", "publishdate"):
+    for key in (
+        "article:published_time",
+        "datePublished",
+        "pubdate",
+        "publishdate",
+        "govuk:first-published-at",
+        "govuk:public-updated-at",
+        "dc.date",
+        "dc.date.issued",
+    ):
         node = soup.find("meta", property=key) or soup.find("meta", attrs={"name": key})
         if node and node.get("content"):
             parsed = parse_dt(node["content"])
             if parsed:
                 return parsed
+    for node in soup.find_all("meta"):
+        name = (node.get("name") or node.get("property") or "").lower()
+        if name.endswith("published-at") or name.endswith("published_time"):
+            parsed = parse_dt(node.get("content") or "")
+            if parsed:
+                return parsed
     stamp = soup.find("time")
     if stamp and stamp.get("datetime"):
-        return parse_dt(stamp["datetime"])
+        parsed = parse_dt(stamp["datetime"])
+        if parsed:
+            return parsed
+    match = re.search(r'"datePublished"\s*:\s*"([^"]+)"', html or "")
+    if match:
+        return parse_dt(match.group(1))
     return None
 
 

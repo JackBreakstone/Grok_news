@@ -712,70 +712,11 @@ def _is_russian_official_report(text: str, draft: Draft) -> bool:
 
 
 def uncertain_on_topic(draft: Draft, catalog: Catalog) -> Statement | None:
-    """A leftover wire enters additional context only when its own words are on the topic list.
+    """No second door into the file.
 
-    The outlet name, the page headline and a model tag are not enough. File №1 §4 is not a dump.
+    Additional context is only the four cases already decided in evaluate
+    (anonymous, ally outside Europe, below-rank priority-1 hit, significant
+    outside-topic event). A page that merely shares a word with the topic
+    list does not get a block.
     """
-    source = find_source(catalog, draft)
-    if routine_feed(draft, source):
-        return None
-    if forbidden_source(draft, source, catalog):
-        return None
-    if is_excluded_country(draft.country):
-        return None
-    if draft.person_name:
-        person = match_person(draft.person_name, catalog.persons)
-        if person and is_excluded_country(person.country_org):
-            return None
-    short = " ".join(
-        filter(None, [draft.quote, draft.paraphrase, draft.description, draft.text])
-    )
-    if not short or not mentions_subject(short):
-        return None
-    topics = classify_topics(short)
-    if not topics:
-        return None
-    if _is_russian_official_report(short, draft):
-        return None
-    main_topic, tags = split_main_and_tags(topics)
-    title = topic_title(main_topic)
-    lead = _first_sentences((draft.description or draft.title or "").strip(), 3)[:500]
-    author = (draft.person_name or draft.organ_name or (source.name if source else draft.source_name) or "Источник").strip()
-    profile = channel_profile(source, draft.hierarchy_hint, draft.url)
-    ref = SourceRef(
-        source_name=source.name if source else draft.source_name,
-        url=draft.url,
-        published_at=draft.published_at,
-        hierarchy=int(profile["hierarchy"]),
-        priority=int(profile["priority"]),
-        is_official_site=bool(profile["is_official_site"]),
-        is_social=bool(profile["is_social"]),
-        is_media=bool(profile["is_media"]),
-        is_primary=bool(profile["is_primary"]),
-        is_base=True,
-        outlet_key=outlet_key(draft.url, source.name if source else draft.source_name),
-    )
-    token = hashlib.sha256(f"ctx|{draft.item_id}|{draft.url}".encode()).hexdigest()[:20]
-    return Statement(
-        statement_key=f"ctx{token}",
-        event_key=f"ctx-{draft.item_id}"[:80],
-        bucket="context",
-        author_label=author,
-        person_name=draft.person_name or "",
-        organ_name=draft.organ_name or "",
-        country=draft.country or "",
-        material_type="C",
-        reliability="ТРЕБУЕТ ПРОВЕРКИ",
-        language=(draft.language or "").lower(),
-        published_at=draft.published_at,
-        statement_time=draft.statement_at,
-        main_topic=main_topic,
-        main_topic_title=title,
-        tags=tags,
-        description=lead or f"Новость по теме «{title}».",
-        headline=(draft.headline or draft.title or title)[:180],
-        context_reason="тема мониторинга совпала, соответствие остальным правилам не подтверждено",
-        refs=[ref],
-        resonance=0,
-        person_rank=9,
-    )
+    return None
